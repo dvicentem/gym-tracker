@@ -93,9 +93,8 @@ type has exactly one writer, so there is no bidirectional conflict resolution to
 ### `sync`: Data Layer plumbing
 
 Uses the raw `com.google.android.gms.wearable` APIs (`DataClient`, `MessageClient`, `NodeClient`)
-directly rather than Horologist — see the plan/history in git log if you're wondering why; the short
-version is Horologist's DataLayer library pulls in a Protobuf/gRPC/DataStore toolchain for a use case
-that plain `DataItem`/`Message` payloads handle fine.
+directly rather than Horologist: Horologist's DataLayer library pulls in a Protobuf/gRPC/DataStore
+toolchain for a use case that plain `DataItem`/`Message` payloads handle fine.
 
 - `SyncPaths`: path constants/builders. Routines live at `/routines/{routineId}` (one `DataItem` per
   routine — persisted, delivered whenever the peer reconnects). Session completion is a `MessageClient`
