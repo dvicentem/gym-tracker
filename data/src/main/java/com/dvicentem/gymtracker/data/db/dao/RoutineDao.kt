@@ -1,0 +1,63 @@
+package com.dvicentem.gymtracker.data.db.dao
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import com.dvicentem.gymtracker.data.db.dto.RoutineExerciseDetail
+import com.dvicentem.gymtracker.data.db.dto.RoutineWithExercises
+import com.dvicentem.gymtracker.data.db.entity.RoutineEntity
+import com.dvicentem.gymtracker.data.db.entity.RoutineExerciseEntity
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+
+@Dao
+interface RoutineDao {
+
+    @Query("SELECT * FROM routines ORDER BY updatedAt DESC")
+    fun observeAll(): Flow<List<RoutineEntity>>
+
+    @Query("SELECT * FROM routines WHERE id = :routineId")
+    suspend fun getRoutine(routineId: Long): RoutineEntity?
+
+    @Query(
+        """
+        SELECT re.id AS routineExerciseId, re.exerciseId AS exerciseId, e.name AS exerciseName,
+               re.orderIndex AS orderIndex, re.targetWeightKg AS targetWeightKg,
+               re.targetReps AS targetReps, re.targetSets AS targetSets
+        FROM routine_exercises re
+        INNER JOIN exercises e ON e.id = re.exerciseId
+        WHERE re.routineId = :routineId
+        ORDER BY re.orderIndex ASC
+        """
+    )
+    fun observeExercisesForRoutine(routineId: Long): Flow<List<RoutineExerciseDetail>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertRoutine(routine: RoutineEntity): Long
+
+    @Query("DELETE FROM routines WHERE id = :routineId")
+    suspend fun deleteRoutine(routineId: Long)
+
+    @Query("DELETE FROM routine_exercises WHERE routineId = :routineId")
+    suspend fun clearExercisesForRoutine(routineId: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertRoutineExercises(exercises: List<RoutineExerciseEntity>)
+
+    @Transaction
+    suspend fun saveRoutineWithExercises(routine: RoutineEntity, exercises: List<RoutineExerciseEntity>): Long {
+        val routineId = upsertRoutine(routine)
+        clearExercisesForRoutine(routineId)
+        insertRoutineExercises(exercises.map { it.copy(routineId = routineId) })
+        return routineId
+    }
+
+    suspend fun getRoutineWithExercisesOnce(routineId: Long): RoutineWithExercises? {
+        val routine = getRoutine(routineId) ?: return null
+        val exercises = observeExercisesForRoutine(routineId).first()
+        return RoutineWithExercises(routine.id, routine.name, exercises)
+    }
+}

@@ -1,0 +1,137 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+Gym Tracker: a phone app (Jetpack Compose) for building workout routines, paired with a Wear OS app
+(Wear Compose) that walks through a routine during a workout and logs the sets performed. The two
+devices sync over the Wear OS Data Layer API — there is no backend/cloud component. Data is local to
+each device's Room database; the phone and watch are simply two writers of the same schema kept in
+sync by the `sync` module.
+
+## Build system
+
+Gradle multi-module Kotlin project (Kotlin 2.3.20, AGP 9.4.0, Compose BOM 2026.08.00), built with the
+version catalog at `gradle/libs.versions.toml`. No CI config exists yet.
+
+### Common commands
+
+```bash
+./gradlew :app:assembleDebug          # phone app APK
+./gradlew :wear:assembleDebug         # watch app APK
+./gradlew assembleDebug               # both
+
+./gradlew :app:installDebug           # install phone app on a connected/booted device or emulator
+./gradlew :wear:installDebug          # install watch app
+
+./gradlew wrapper --gradle-version <version>   # regenerate the Gradle wrapper after touching AGP/Kotlin versions
+```
+
+There are no tests, lint configuration, or CI in this repository yet — don't assume `./gradlew test` or
+`./gradlew lint` do anything meaningful.
+
+### Running and testing on emulators
+
+There is no scripted setup for emulators/AVDs. To exercise the sync features end-to-end you need one
+phone emulator and one Wear OS emulator, paired through Android Studio's Device Manager (⋮ menu on the
+Wear device → "Pair Wearable") — emulator-to-emulator Bluetooth is only bridged that way, there is no
+adb/CLI equivalent. Requirements that are easy to miss and will silently make the phone AVD show up as
+"unavailable" in the pairing assistant:
+
+- The phone AVD must use a **Google Play** system image (`google_apis_playstore`, not plain
+  `google_apis`) — the Wear pairing assistant will not offer plain `google_apis` phones.
+- If the AVD was created with `avdmanager` (not Android Studio's UI), check `PlayStore.enabled` in the
+  AVD's `config.ini` — `avdmanager` does not set it to `yes` even for a Play Store image, and the
+  pairing assistant reads this flag.
+- The phone needs a Google account added (Settings → Accounts) and the **Wear OS** companion app
+  installed from the Play Store, signed in — the pairing assistant requires both before it will treat
+  the phone as a valid target.
+- `hw.keyboard=yes` in the phone AVD's `config.ini` if you need to type into it (e.g. to sign into the
+  Google account) — some AVDs are created with the hardware keyboard disabled.
+- `com.google.android.gms.wearable.DataClient` calls throw
+  `ApiException: API_UNAVAILABLE` on a phone with no Wearable module (e.g. a `google_apis` image, or
+  Play Services not fully initialized) — `RoutineSyncSender`/`SessionSyncSender` wrap every call in
+  `runCatching` for exactly this reason. Don't remove that: sync must always be best-effort and never
+  crash a save that already succeeded locally.
+
+## Architecture
+
+Four Gradle modules. `data` and `sync` are plain library modules with no UI; `app` (phone) and `wear`
+(watch) are separate Android application modules that both depend on `data` and `sync` but never on
+each other — they only communicate through the Data Layer API.
+
+```
+app/   → phone application (applicationId com.dvicentem.gymtracker)
+wear/  → watch application (applicationId com.dvicentem.gymtracker, separate APK/device)
+data/  → shared Room schema, DAOs, repositories (no Android UI)
+sync/  → Data Layer plumbing: DTOs, JSON codec, path constants, senders
+```
+
+### `data`: shared Room schema
+
+Both apps run their own instance of the **same** `GymDatabase` (`data/src/main/java/.../db/`).
+Routines are authored only on the phone; workout sessions are authored only on the watch — each entity
+type has exactly one writer, so there is no bidirectional conflict resolution to worry about.
+
+- `RoutineEntity` / `RoutineExerciseEntity` / `ExerciseEntity`: a routine is a name plus an ordered list
+  of exercises, each with a target weight/reps/sets. `RoutineRepository.saveRoutine` is the phone's
+  entry point (auto-generates ids); `RoutineRepository.upsertSyncedRoutine` is what the watch calls when
+  it receives a routine over sync — it writes to an explicit id instead of generating one, so repeated
+  syncs of the same routine overwrite the same rows.
+- `WorkoutSessionEntity` / `SessionSetLogEntity`: a session is a routine's name snapshot plus a list of
+  completed sets (actual weight/reps, not the target). `SessionRepository.startSession`/`recordSet` are
+  called by the watch as the workout progresses; `SessionRepository.finishSession` reads back the full
+  session for sending; `applySyncedSession` is what the phone calls on receipt.
+- `RoutineExerciseEntity` has a foreign key to `ExerciseEntity`. Because the watch has its own, initially
+  empty `exercises` table, `RoutineSyncListenerService` (wear) must upsert every referenced exercise
+  *before* upserting the routine, or the FK insert fails.
+- IDs: routines/exercises use Room's `autoGenerate` `Long` (phone-authored, then propagated verbatim to
+  the watch). Sessions/set-logs use client-generated `UUID` strings (`WorkoutSessionEntity.id` defaults
+  to one) because they're created independently on the watch with no coordinating writer.
+
+### `sync`: Data Layer plumbing
+
+Uses the raw `com.google.android.gms.wearable` APIs (`DataClient`, `MessageClient`, `NodeClient`)
+directly rather than Horologist — see the plan/history in git log if you're wondering why; the short
+version is Horologist's DataLayer library pulls in a Protobuf/gRPC/DataStore toolchain for a use case
+that plain `DataItem`/`Message` payloads handle fine.
+
+- `SyncPaths`: path constants/builders. Routines live at `/routines/{routineId}` (one `DataItem` per
+  routine — persisted, delivered whenever the peer reconnects). Session completion is a `MessageClient`
+  message to `/session-complete` (payload only reaches a currently-connected node) with a `/session-
+  results/{sessionId}` `DataItem` as a backup in case the phone isn't reachable at that instant.
+- `SyncCodec`: `RoutineSyncDto`/`SessionResultSyncDto` ↔ JSON bytes (kotlinx.serialization). These DTOs
+  are the wire format, deliberately separate from the Room entities.
+- `RoutineSyncSender` (used by `app`) and `SessionSyncSender` (used by `wear`) are the only pieces that
+  touch `DataClient`/`MessageClient` directly on the sending side. Every call is wrapped in
+  `runCatching` — see the emulator note above for why.
+- Receivers are `WearableListenerService` subclasses declared per-app, not in `sync`:
+  `wear/.../sync/RoutineSyncListenerService` (routines in) and
+  `app/.../sync/SessionResultListenerService` (session results in), each registered in their module's
+  `AndroidManifest.xml` with intent-filters matching the paths above. They call
+  `runBlocking { ... }` around suspend repository calls because `WearableListenerService` callbacks run
+  on a background binder thread already, not the main thread.
+
+### `app` / `wear`: parallel structure, no DI framework
+
+Both apps use the same hand-rolled pattern instead of Hilt/Koin: an `Application` subclass
+(`GymTrackerApplication` / `GymTrackerWearApplication`) constructs `GymDatabase.getInstance(this)` once
+and exposes repositories/senders as public `lateinit var`s; screens read them via
+`LocalContext.current.applicationContext as GymTrackerApplication` and build ViewModels through a
+one-line `ViewModelFactory { ... }` (`di/ViewModelFactory.kt`, duplicated in both modules) that just
+wraps a lambda. Navigation is a single `NavHost`/`SwipeDismissableNavHost` per app
+(`AppNavHost.kt` / `WearNavHost.kt`) with routes built from string templates, not typed nav args.
+
+Phone screens: `RoutineListScreen` → `RoutineEditorScreen` (+ `ExercisePickerSheet` bottom sheet) →
+saving pushes to the watch via `RoutineSyncSender`.
+
+Watch screens: `RoutineSelectionScreen` (routines synced from the phone, read from local Room — no
+network calls, purely local DB) → `ActiveWorkoutScreen` (walks exercises/sets, adjustable weight/reps,
+persists every completed set to Room *immediately*, not just at the end, so progress survives a mid-
+workout restart) → `WorkoutSummaryScreen` (marks the session finished and sends it to the phone).
+`ActiveWorkoutViewModel` generates its own session UUID synchronously in the constructor (not from a
+suspend DB call) specifically so `completeSet()` can never race the session row's creation.
+
+Wear Compose screens use `ScalingLazyColumn`, not a plain `Column` — round watch faces clip content near
+the top/bottom of a plain `Column`, which is why `ActiveWorkoutScreen` is built the way it is.

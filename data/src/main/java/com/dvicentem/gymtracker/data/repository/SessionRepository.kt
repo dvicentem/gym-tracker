@@ -1,0 +1,63 @@
+package com.dvicentem.gymtracker.data.repository
+
+import com.dvicentem.gymtracker.data.db.dao.SessionDao
+import com.dvicentem.gymtracker.data.db.entity.SessionSetLogEntity
+import com.dvicentem.gymtracker.data.db.entity.WorkoutSessionEntity
+
+data class SessionWithSetLogs(
+    val session: WorkoutSessionEntity,
+    val setLogs: List<SessionSetLogEntity>
+)
+
+class SessionRepository(private val sessionDao: SessionDao) {
+
+    suspend fun startSession(
+        sessionId: String,
+        routineId: Long?,
+        routineName: String,
+        originDevice: String
+    ) {
+        sessionDao.upsertSession(
+            WorkoutSessionEntity(
+                id = sessionId,
+                routineId = routineId,
+                routineNameSnapshot = routineName,
+                startedAt = System.currentTimeMillis(),
+                originDevice = originDevice
+            )
+        )
+    }
+
+    suspend fun recordSet(
+        sessionId: String,
+        exerciseId: Long,
+        exerciseNameSnapshot: String,
+        setNumber: Int,
+        actualWeightKg: Double,
+        actualReps: Int
+    ) {
+        sessionDao.upsertSetLog(
+            SessionSetLogEntity(
+                sessionId = sessionId,
+                exerciseId = exerciseId,
+                exerciseNameSnapshot = exerciseNameSnapshot,
+                setNumber = setNumber,
+                actualWeightKg = actualWeightKg,
+                actualReps = actualReps,
+                completedAt = System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun finishSession(sessionId: String): SessionWithSetLogs? {
+        sessionDao.markFinished(sessionId, System.currentTimeMillis())
+        val session = sessionDao.getSession(sessionId) ?: return null
+        val setLogs = sessionDao.getSetLogsForSession(sessionId)
+        return SessionWithSetLogs(session, setLogs)
+    }
+
+    suspend fun applySyncedSession(session: WorkoutSessionEntity, setLogs: List<SessionSetLogEntity>) {
+        sessionDao.upsertSession(session)
+        sessionDao.upsertSetLogs(setLogs)
+    }
+}

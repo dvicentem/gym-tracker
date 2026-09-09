@@ -1,0 +1,27 @@
+# Gradle
+.gradle/
+build/
+*/build/
+
+# Local configuration (SDK path etc.) — machine-specific
+local.properties
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+.kotlin/
+
+# Native
+.cxx/
+.externalNativeBuild/
+
+# Logs and captures
+*.log
+*.hprof
+/captures
+
+# macOS
+.DS_Store
+
+# Claude Code local (personal) settings
+.claude/settings.local.json
