@@ -4,9 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -18,16 +16,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.material.Button
-import androidx.wear.compose.material.ButtonDefaults
-import androidx.wear.compose.material.Chip
-import androidx.wear.compose.material.ChipDefaults
-import androidx.wear.compose.material.CompactChip
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 import com.dvicentem.gymtracker.data.db.dto.RoutineWithExercises
 import com.dvicentem.gymtracker.wear.GymTrackerWearApplication
 import com.dvicentem.gymtracker.wear.di.ViewModelFactory
+import com.dvicentem.gymtracker.wear.ui.components.AppChip
+import com.dvicentem.gymtracker.wear.ui.components.AppCompactChip
+import com.dvicentem.gymtracker.wear.ui.components.AppStepperButton
 
 @Composable
 fun ActiveWorkoutScreen(
@@ -75,17 +71,12 @@ fun ActiveWorkoutScreen(
             )
         }
         item {
-            Chip(
-                onClick = { viewModel.completeSet() },
-                label = { Text("Serie completada") },
-                colors = ChipDefaults.primaryChipColors(),
-                modifier = Modifier.fillMaxWidth()
-            )
+            AppChip(text = "Serie completada", onClick = { viewModel.completeSet() })
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CompactChip(onClick = { viewModel.previousExercise() }, label = { Text("Anterior") })
-                CompactChip(onClick = { viewModel.skipExercise() }, label = { Text("Saltar") })
+                AppCompactChip(text = "Anterior", onClick = { viewModel.previousExercise() })
+                AppCompactChip(text = "Saltar", onClick = { viewModel.skipExercise() })
             }
         }
     }
@@ -111,16 +102,8 @@ private fun StepperRow(
     onIncrease: () -> Unit
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Button(
-            onClick = onDecrease,
-            modifier = Modifier.size(ButtonDefaults.ExtraSmallButtonSize),
-            colors = ButtonDefaults.secondaryButtonColors()
-        ) { Text("-") }
+        AppStepperButton(text = "-", onClick = onDecrease)
         Text(text = "$label: $value", style = MaterialTheme.typography.caption1)
-        Button(
-            onClick = onIncrease,
-            modifier = Modifier.size(ButtonDefaults.ExtraSmallButtonSize),
-            colors = ButtonDefaults.secondaryButtonColors()
-        ) { Text("+") }
+        AppStepperButton(text = "+", onClick = onIncrease)
     }
 }

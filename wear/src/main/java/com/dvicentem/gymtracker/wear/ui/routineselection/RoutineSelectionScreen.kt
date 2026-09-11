@@ -14,13 +14,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
-import androidx.wear.compose.material.Chip
-import androidx.wear.compose.material.ChipDefaults
 import androidx.wear.compose.material.ListHeader
 import androidx.wear.compose.material.Text
 import com.dvicentem.gymtracker.data.db.entity.RoutineEntity
 import com.dvicentem.gymtracker.wear.GymTrackerWearApplication
 import com.dvicentem.gymtracker.wear.di.ViewModelFactory
+import com.dvicentem.gymtracker.wear.ui.components.AppChip
 
 @Composable
 fun RoutineSelectionScreen(onRoutineClick: (Long) -> Unit) {
@@ -45,11 +44,7 @@ fun RoutineSelectionScreen(onRoutineClick: (Long) -> Unit) {
 
 @Composable
 private fun RoutineChip(routine: RoutineEntity, onClick: () -> Unit) {
-    Chip(
-        onClick = onClick,
-        label = { Text(routine.name) },
-        colors = ChipDefaults.primaryChipColors()
-    )
+    AppChip(text = routine.name, onClick = onClick)
 }
 
 @Composable

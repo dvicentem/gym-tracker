@@ -11,12 +11,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.wear.compose.material.Chip
-import androidx.wear.compose.material.ChipDefaults
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 import com.dvicentem.gymtracker.wear.GymTrackerWearApplication
 import com.dvicentem.gymtracker.wear.di.ViewModelFactory
+import com.dvicentem.gymtracker.wear.ui.components.AppChip
 
 @Composable
 fun WorkoutSummaryScreen(routineName: String, sessionId: String, onFinish: () -> Unit) {
@@ -40,10 +39,6 @@ fun WorkoutSummaryScreen(routineName: String, sessionId: String, onFinish: () ->
             textAlign = TextAlign.Center
         )
         Text(text = routineName, style = MaterialTheme.typography.body1, textAlign = TextAlign.Center)
-        Chip(
-            onClick = { viewModel.finishAndSend(onFinish) },
-            label = { Text("Finalizar") },
-            colors = ChipDefaults.primaryChipColors()
-        )
+        AppChip(text = "Finalizar", onClick = { viewModel.finishAndSend(onFinish) })
     }
 }
