@@ -58,6 +58,16 @@ adb/CLI equivalent. Requirements that are easy to miss and will silently make th
   list (it sometimes doesn't register on emulator-to-emulator setups), open it from adb instead:
   `adb -s <wear-emulator-serial> shell am start -a android.intent.action.ALL_APPS` — this hits the
   same `RecentsActivity` the crown launches and lists installed apps (e.g. Gym Tracker) to tap into.
+- `app` and `wear` share the same `applicationId` (`com.dvicentem.gymtracker`) by design (see
+  Architecture below), so `./gradlew :app:installDebug`/`:wear:installDebug` install on *every*
+  connected device, not just the one you meant — if both emulators are attached, installing one
+  module's APK silently overwrites the other module's app on whichever emulator it lands on. Symptom:
+  tapping the watch's Gym Tracker icon just falls back to the watch face, and
+  `am start -n com.dvicentem.gymtracker/com.dvicentem.gymtracker.wear.MainActivity` reports
+  `Error: Activity class ... does not exist` (the phone's `app-debug.apk` got installed over the
+  watch's `wear-debug.apk`, and vice versa). Fix: `adb -s <serial> install -r <module>/build/outputs/apk/debug/<module>-debug.apk`
+  targeting only the affected device, instead of the Gradle `installDebug` task, whenever both
+  emulators are running at once.
 
 ## Architecture
 
