@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 import com.dvicentem.gymtracker.data.db.dto.RoutineWithExercises
@@ -47,8 +48,14 @@ fun ActiveWorkoutScreen(
 
     if (uiState.isFinished) return
 
+    val listState = rememberScalingLazyListState()
+    LaunchedEffect(uiState.exerciseIndex) {
+        listState.animateScrollToItem(0)
+    }
+
     ScalingLazyColumn(
         modifier = Modifier.fillMaxSize(),
+        state = listState,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         item { Text(text = "Ejercicio ${uiState.exerciseIndex + 1}/${uiState.exerciseCount}", style = MaterialTheme.typography.caption2) }
