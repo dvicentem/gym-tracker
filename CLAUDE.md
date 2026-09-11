@@ -54,6 +54,10 @@ adb/CLI equivalent. Requirements that are easy to miss and will silently make th
   Play Services not fully initialized) — `RoutineSyncSender`/`SessionSyncSender` wrap every call in
   `runCatching` for exactly this reason. Don't remove that: sync must always be best-effort and never
   crash a save that already succeeded locally.
+- If clicking the crown/app-list button in Android Studio's emulator toolbar doesn't open the Wear app
+  list (it sometimes doesn't register on emulator-to-emulator setups), open it from adb instead:
+  `adb -s <wear-emulator-serial> shell am start -a android.intent.action.ALL_APPS` — this hits the
+  same `RecentsActivity` the crown launches and lists installed apps (e.g. Gym Tracker) to tap into.
 
 ## Architecture
 
