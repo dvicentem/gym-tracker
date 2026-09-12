@@ -39,6 +39,11 @@ fun WorkoutSummaryScreen(routineName: String, sessionId: String, onFinish: () ->
             textAlign = TextAlign.Center
         )
         Text(text = routineName, style = MaterialTheme.typography.body1, textAlign = TextAlign.Center)
+        Text(
+            text = "Guardado en el reloj. Se enviará al teléfono automáticamente en cuanto haya conexión.",
+            style = MaterialTheme.typography.caption2,
+            textAlign = TextAlign.Center
+        )
         AppChip(text = "Finalizar", onClick = { viewModel.finishAndSend(onFinish) })
     }
 }

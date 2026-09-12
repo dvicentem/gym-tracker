@@ -4,7 +4,6 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
-import java.util.UUID
 
 @Entity(
     tableName = "session_set_logs",
@@ -19,12 +18,15 @@ import java.util.UUID
     indices = [Index("sessionId")]
 )
 data class SessionSetLogEntity(
-    @PrimaryKey val id: String = UUID.randomUUID().toString(),
     val sessionId: String,
     val exerciseId: Long,
     val exerciseNameSnapshot: String,
     val setNumber: Int,
     val actualWeightKg: Double,
     val actualReps: Int,
-    val completedAt: Long
+    val completedAt: Long,
+    // Deterministic on (session, exercise, set number) so re-applying the same set — a resend, a
+    // Data Layer redelivery, or the user redoing a set via previousExercise() — replaces the row
+    // instead of creating a duplicate.
+    @PrimaryKey val id: String = "$sessionId:$exerciseId:$setNumber"
 )

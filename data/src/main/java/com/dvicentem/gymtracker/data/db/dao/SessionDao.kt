@@ -27,4 +27,7 @@ interface SessionDao {
 
     @Query("SELECT * FROM session_set_logs WHERE sessionId = :sessionId ORDER BY completedAt ASC")
     suspend fun getSetLogsForSession(sessionId: String): List<SessionSetLogEntity>
+
+    @Query("DELETE FROM workout_sessions WHERE id = :sessionId")
+    suspend fun deleteSession(sessionId: String)
 }

@@ -60,4 +60,6 @@ class SessionRepository(private val sessionDao: SessionDao) {
         sessionDao.upsertSession(session)
         sessionDao.upsertSetLogs(setLogs)
     }
+
+    suspend fun deleteSession(sessionId: String) = sessionDao.deleteSession(sessionId)
 }

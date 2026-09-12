@@ -27,14 +27,15 @@ version catalog at `gradle/libs.versions.toml`. No CI config exists yet.
 
 ./gradlew wrapper --gradle-version <version>   # regenerate the Gradle wrapper after touching AGP/Kotlin versions
 
-./gradlew :app:testDebugUnitTest :wear:testDebugUnitTest   # plain JUnit unit tests (no emulator/Robolectric)
+./gradlew :data:testDebugUnitTest :app:testDebugUnitTest :wear:testDebugUnitTest   # plain JUnit unit tests (no emulator/Robolectric)
 ```
 
 There is no lint configuration or CI in this repository yet — don't assume `./gradlew lint` does anything
-meaningful. `app` and `wear` do have JUnit unit tests under `src/test/`, covering pure-Kotlin/JVM logic
-(numeric input sanitizing on the phone, `ActiveWorkoutViewModel`'s state machine on the watch via a
-`FakeSessionDao`) — no Robolectric or Compose UI testing infrastructure exists, so anything that touches
-actual Android framework classes or Compose rendering still isn't covered.
+meaningful. `data`, `app` and `wear` do have JUnit unit tests under `src/test/`, covering pure-Kotlin/JVM
+logic (deterministic set-log IDs and session-apply idempotency in `data`, numeric input sanitizing on the
+phone, `ActiveWorkoutViewModel`'s state machine on the watch via a `FakeSessionDao`) — no Robolectric or
+Compose UI testing infrastructure exists, so anything that touches actual Android framework classes or
+Compose rendering still isn't covered.
 
 ### Running and testing on emulators
 
@@ -106,30 +107,47 @@ type has exactly one writer, so there is no bidirectional conflict resolution to
   empty `exercises` table, `RoutineSyncListenerService` (wear) must upsert every referenced exercise
   *before* upserting the routine, or the FK insert fails.
 - IDs: routines/exercises use Room's `autoGenerate` `Long` (phone-authored, then propagated verbatim to
-  the watch). Sessions/set-logs use client-generated `UUID` strings (`WorkoutSessionEntity.id` defaults
-  to one) because they're created independently on the watch with no coordinating writer.
+  the watch). `WorkoutSessionEntity.id` is a client-generated `UUID` string (created independently on
+  the watch with no coordinating writer). `SessionSetLogEntity.id` is instead a deterministic
+  `"$sessionId:$exerciseId:$setNumber"` key — re-applying the same set (a Data Layer redelivery, a
+  future retry, or the user going back with `previousExercise()` to redo a set) replaces the row via
+  Room's `OnConflictStrategy.REPLACE` instead of creating a duplicate. Don't switch it back to a random
+  UUID default — that was a real bug (see Hito 6 in `TODO.md`).
 
 ### `sync`: Data Layer plumbing
 
-Uses the raw `com.google.android.gms.wearable` APIs (`DataClient`, `MessageClient`, `NodeClient`)
-directly rather than Horologist: Horologist's DataLayer library pulls in a Protobuf/gRPC/DataStore
-toolchain for a use case that plain `DataItem`/`Message` payloads handle fine.
+Uses the raw `com.google.android.gms.wearable` APIs (mainly `DataClient`) directly rather than
+Horologist: Horologist's DataLayer library pulls in a Protobuf/gRPC/DataStore toolchain for a use case
+that plain `DataItem` payloads handle fine.
 
-- `SyncPaths`: path constants/builders. Routines live at `/routines/{routineId}` (one `DataItem` per
-  routine — persisted, delivered whenever the peer reconnects). Session completion is a `MessageClient`
-  message to `/session-complete` (payload only reaches a currently-connected node) with a `/session-
-  results/{sessionId}` `DataItem` as a backup in case the phone isn't reachable at that instant.
+- `SyncPaths`: path constants/builders. All sync traffic is `DataItem`-only, persisted by the Data
+  Layer API and delivered automatically whenever the peer (re)connects: routines live at
+  `/routines/{routineId}` (phone→watch), finished sessions at `/session-results/{sessionId}`
+  (watch→phone), and session-received acks at `/session-acks/{sessionId}` (phone→watch, see below).
+  There is deliberately no `MessageClient`/`NodeClient` path anywhere — during a workout the watch and
+  phone are normally *not* connected (the phone is usually left in a locker), so a "send now while
+  connected" message path mostly no-ops and, worse, used to cause duplicate session data when it *did*
+  fire alongside the `DataItem` backup. `DataItem`s give the same "eventually delivered" guarantee
+  whether or not the devices are connected right now, with no extra code needed.
 - `SyncCodec`: `RoutineSyncDto`/`SessionResultSyncDto` ↔ JSON bytes (kotlinx.serialization). These DTOs
-  are the wire format, deliberately separate from the Room entities.
-- `RoutineSyncSender` (used by `app`) and `SessionSyncSender` (used by `wear`) are the only pieces that
-  touch `DataClient`/`MessageClient` directly on the sending side. Every call is wrapped in
-  `runCatching` — see the emulator note above for why.
+  are the wire format, deliberately separate from the Room entities. The `/session-acks/` DataItem
+  carries no payload (the session id is already in the path), so it has no DTO/codec of its own.
+- `RoutineSyncSender` (used by `app`) and `SessionSyncSender` (used by `wear`) are the two "new data to
+  push" senders, and the only pieces outside the listener services that touch `DataClient` directly.
+  Every call is wrapped in `runCatching` — see the emulator note above for why.
 - Receivers are `WearableListenerService` subclasses declared per-app, not in `sync`:
-  `wear/.../sync/RoutineSyncListenerService` (routines in) and
-  `app/.../sync/SessionResultListenerService` (session results in), each registered in their module's
-  `AndroidManifest.xml` with intent-filters matching the paths above. They call
-  `runBlocking { ... }` around suspend repository calls because `WearableListenerService` callbacks run
-  on a background binder thread already, not the main thread.
+  `wear/.../sync/RoutineSyncListenerService` (routines in), `wear/.../sync/SessionAckListenerService`
+  (session acks in) and `app/.../sync/SessionResultListenerService` (session results in), each
+  registered in their module's `AndroidManifest.xml` with intent-filters matching the paths above. They
+  call `runBlocking { ... }` around suspend repository calls because `WearableListenerService` callbacks
+  run on a background binder thread already, not the main thread. Both `SessionResultListenerService`
+  (on the phone) and `SessionAckListenerService` (on the watch) delete the `DataItem` they just acted on
+  right after processing it, and `SessionResultListenerService` also writes the `/session-acks/`
+  confirmation itself — directly via `Wearable.getDataClient(...)`, with no dedicated sender class, same
+  as its own cleanup call — once it has successfully applied a session, so the watch knows it's safe to
+  delete its local copy (`SessionRepository.deleteSession`, cascades to set-logs via the FK). None of
+  this accumulates indefinitely on either device, and re-processing the same ack twice is a harmless
+  no-op (deleting an already-deleted session).
 
 ### `app` / `wear`: parallel structure, no DI framework
 

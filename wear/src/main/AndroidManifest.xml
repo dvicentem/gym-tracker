@@ -36,5 +36,17 @@
                     android:pathPrefix="/routines/" />
             </intent-filter>
         </service>
+
+        <service
+            android:name=".sync.SessionAckListenerService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data
+                    android:scheme="wear"
+                    android:host="*"
+                    android:pathPrefix="/session-acks/" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>
