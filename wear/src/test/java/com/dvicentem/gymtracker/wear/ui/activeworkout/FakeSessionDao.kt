@@ -1,0 +1,32 @@
+package com.dvicentem.gymtracker.wear.ui.activeworkout
+
+import com.dvicentem.gymtracker.data.db.dao.SessionDao
+import com.dvicentem.gymtracker.data.db.entity.SessionSetLogEntity
+import com.dvicentem.gymtracker.data.db.entity.WorkoutSessionEntity
+
+class FakeSessionDao : SessionDao {
+
+    private val sessions = mutableMapOf<String, WorkoutSessionEntity>()
+    private val setLogs = mutableListOf<SessionSetLogEntity>()
+
+    override suspend fun upsertSession(session: WorkoutSessionEntity) {
+        sessions[session.id] = session
+    }
+
+    override suspend fun upsertSetLog(setLog: SessionSetLogEntity) {
+        setLogs.add(setLog)
+    }
+
+    override suspend fun upsertSetLogs(setLogs: List<SessionSetLogEntity>) {
+        this.setLogs.addAll(setLogs)
+    }
+
+    override suspend fun markFinished(sessionId: String, finishedAt: Long) {
+        sessions[sessionId]?.let { sessions[sessionId] = it.copy(finishedAt = finishedAt) }
+    }
+
+    override suspend fun getSession(sessionId: String): WorkoutSessionEntity? = sessions[sessionId]
+
+    override suspend fun getSetLogsForSession(sessionId: String): List<SessionSetLogEntity> =
+        setLogs.filter { it.sessionId == sessionId }.sortedBy { it.completedAt }
+}

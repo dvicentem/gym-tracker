@@ -26,10 +26,15 @@ version catalog at `gradle/libs.versions.toml`. No CI config exists yet.
 ./gradlew :wear:installDebug          # install watch app
 
 ./gradlew wrapper --gradle-version <version>   # regenerate the Gradle wrapper after touching AGP/Kotlin versions
+
+./gradlew :app:testDebugUnitTest :wear:testDebugUnitTest   # plain JUnit unit tests (no emulator/Robolectric)
 ```
 
-There are no tests, lint configuration, or CI in this repository yet — don't assume `./gradlew test` or
-`./gradlew lint` do anything meaningful.
+There is no lint configuration or CI in this repository yet — don't assume `./gradlew lint` does anything
+meaningful. `app` and `wear` do have JUnit unit tests under `src/test/`, covering pure-Kotlin/JVM logic
+(numeric input sanitizing on the phone, `ActiveWorkoutViewModel`'s state machine on the watch via a
+`FakeSessionDao`) — no Robolectric or Compose UI testing infrastructure exists, so anything that touches
+actual Android framework classes or Compose rendering still isn't covered.
 
 ### Running and testing on emulators
 

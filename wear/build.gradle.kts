@@ -47,4 +47,7 @@ dependencies {
 
     implementation(libs.wear.compose.material)
     implementation(libs.wear.compose.navigation)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }
