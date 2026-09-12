@@ -3,11 +3,15 @@ package com.dvicentem.gymtracker.wear.ui.activeworkout
 import com.dvicentem.gymtracker.data.db.dao.SessionDao
 import com.dvicentem.gymtracker.data.db.entity.SessionSetLogEntity
 import com.dvicentem.gymtracker.data.db.entity.WorkoutSessionEntity
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 class FakeSessionDao : SessionDao {
 
     private val sessions = mutableMapOf<String, WorkoutSessionEntity>()
     private val setLogs = mutableListOf<SessionSetLogEntity>()
+
+    override fun observeAll(): Flow<List<WorkoutSessionEntity>> = flowOf(sessions.values.toList())
 
     override suspend fun upsertSession(session: WorkoutSessionEntity) {
         sessions[session.id] = session

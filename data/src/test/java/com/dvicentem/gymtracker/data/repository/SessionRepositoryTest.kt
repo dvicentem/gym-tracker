@@ -3,6 +3,8 @@ package com.dvicentem.gymtracker.data.repository
 import com.dvicentem.gymtracker.data.db.dao.SessionDao
 import com.dvicentem.gymtracker.data.db.entity.SessionSetLogEntity
 import com.dvicentem.gymtracker.data.db.entity.WorkoutSessionEntity
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -11,6 +13,8 @@ import org.junit.Test
 private class ReplacingFakeSessionDao : SessionDao {
     private val sessions = mutableMapOf<String, WorkoutSessionEntity>()
     private val setLogs = mutableMapOf<String, SessionSetLogEntity>()
+
+    override fun observeAll(): Flow<List<WorkoutSessionEntity>> = flowOf(sessions.values.toList())
 
     override suspend fun upsertSession(session: WorkoutSessionEntity) {
         sessions[session.id] = session

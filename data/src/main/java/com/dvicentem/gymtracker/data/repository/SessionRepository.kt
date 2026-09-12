@@ -3,6 +3,7 @@ package com.dvicentem.gymtracker.data.repository
 import com.dvicentem.gymtracker.data.db.dao.SessionDao
 import com.dvicentem.gymtracker.data.db.entity.SessionSetLogEntity
 import com.dvicentem.gymtracker.data.db.entity.WorkoutSessionEntity
+import kotlinx.coroutines.flow.Flow
 
 data class SessionWithSetLogs(
     val session: WorkoutSessionEntity,
@@ -10,6 +11,8 @@ data class SessionWithSetLogs(
 )
 
 class SessionRepository(private val sessionDao: SessionDao) {
+
+    fun observeAll(): Flow<List<WorkoutSessionEntity>> = sessionDao.observeAll()
 
     suspend fun startSession(
         sessionId: String,

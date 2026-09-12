@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Card
@@ -38,7 +39,8 @@ import androidx.compose.ui.platform.LocalContext
 @Composable
 fun RoutineListScreen(
     onRoutineClick: (Long) -> Unit,
-    onCreateRoutine: () -> Unit
+    onCreateRoutine: () -> Unit,
+    onOpenHistory: () -> Unit
 ) {
     val app = LocalContext.current.applicationContext as GymTrackerApplication
     val viewModel: RoutineListViewModel = viewModel(
@@ -47,7 +49,16 @@ fun RoutineListScreen(
     val routines by viewModel.routines.collectAsState()
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Mis rutinas") }) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Mis rutinas") },
+                actions = {
+                    IconButton(onClick = onOpenHistory) {
+                        Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Historial de entrenos")
+                    }
+                }
+            )
+        },
         floatingActionButton = {
             FloatingActionButton(onClick = onCreateRoutine) {
                 Icon(Icons.Default.Add, contentDescription = "Nueva rutina")

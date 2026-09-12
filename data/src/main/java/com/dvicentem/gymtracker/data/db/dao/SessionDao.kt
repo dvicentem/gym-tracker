@@ -6,9 +6,13 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.dvicentem.gymtracker.data.db.entity.SessionSetLogEntity
 import com.dvicentem.gymtracker.data.db.entity.WorkoutSessionEntity
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface SessionDao {
+
+    @Query("SELECT * FROM workout_sessions ORDER BY startedAt DESC")
+    fun observeAll(): Flow<List<WorkoutSessionEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSession(session: WorkoutSessionEntity)
