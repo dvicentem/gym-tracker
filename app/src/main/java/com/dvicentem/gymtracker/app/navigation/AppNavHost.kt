@@ -7,13 +7,16 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.dvicentem.gymtracker.app.ui.editor.RoutineEditorScreen
+import com.dvicentem.gymtracker.app.ui.history.SessionDetailScreen
 import com.dvicentem.gymtracker.app.ui.history.SessionHistoryScreen
 import com.dvicentem.gymtracker.app.ui.routinelist.RoutineListScreen
 
 private const val ROUTE_ROUTINE_LIST = "routineList"
 private const val ROUTE_ROUTINE_EDITOR = "routineEditor"
 private const val ROUTE_SESSION_HISTORY = "sessionHistory"
+private const val ROUTE_SESSION_DETAIL = "sessionDetail"
 private const val ARG_ROUTINE_ID = "routineId"
+private const val ARG_SESSION_ID = "sessionId"
 private const val NO_ROUTINE_ID = -1L
 
 @Composable
@@ -29,7 +32,17 @@ fun AppNavHost() {
             )
         }
         composable(ROUTE_SESSION_HISTORY) {
-            SessionHistoryScreen(onBack = { navController.popBackStack() })
+            SessionHistoryScreen(
+                onBack = { navController.popBackStack() },
+                onSessionClick = { sessionId -> navController.navigate("$ROUTE_SESSION_DETAIL/$sessionId") }
+            )
+        }
+        composable(
+            route = "$ROUTE_SESSION_DETAIL/{$ARG_SESSION_ID}",
+            arguments = listOf(navArgument(ARG_SESSION_ID) { type = NavType.StringType })
+        ) { backStackEntry ->
+            val sessionId = backStackEntry.arguments?.getString(ARG_SESSION_ID).orEmpty()
+            SessionDetailScreen(sessionId = sessionId, onBack = { navController.popBackStack() })
         }
         composable(
             route = "$ROUTE_ROUTINE_EDITOR/{$ARG_ROUTINE_ID}",

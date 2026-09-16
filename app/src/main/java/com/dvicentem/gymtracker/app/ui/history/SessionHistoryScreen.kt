@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -33,7 +34,7 @@ import com.dvicentem.gymtracker.data.db.entity.WorkoutSessionEntity
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SessionHistoryScreen(onBack: () -> Unit) {
+fun SessionHistoryScreen(onBack: () -> Unit, onSessionClick: (String) -> Unit) {
     val app = LocalContext.current.applicationContext as GymTrackerApplication
     val viewModel: SessionHistoryViewModel = viewModel(
         factory = ViewModelFactory { SessionHistoryViewModel(app.sessionRepository) }
@@ -63,7 +64,7 @@ fun SessionHistoryScreen(onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(sessions, key = { it.id }) { session ->
-                    SessionRow(session)
+                    SessionRow(session, onClick = { onSessionClick(session.id) })
                 }
             }
         }
@@ -86,8 +87,8 @@ private fun EmptyState(padding: PaddingValues) {
 }
 
 @Composable
-private fun SessionRow(session: WorkoutSessionEntity) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+private fun SessionRow(session: WorkoutSessionEntity, onClick: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text(text = session.routineNameSnapshot, style = MaterialTheme.typography.titleMedium)
             Text(text = formatStartedAt(session.startedAt), style = MaterialTheme.typography.bodyMedium)

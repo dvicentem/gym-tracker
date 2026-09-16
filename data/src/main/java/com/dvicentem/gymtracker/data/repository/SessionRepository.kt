@@ -64,5 +64,11 @@ class SessionRepository(private val sessionDao: SessionDao) {
         sessionDao.upsertSetLogs(setLogs)
     }
 
+    suspend fun getSessionWithSetLogs(sessionId: String): SessionWithSetLogs? {
+        val session = sessionDao.getSession(sessionId) ?: return null
+        val setLogs = sessionDao.getSetLogsForSession(sessionId)
+        return SessionWithSetLogs(session, setLogs)
+    }
+
     suspend fun deleteSession(sessionId: String) = sessionDao.deleteSession(sessionId)
 }

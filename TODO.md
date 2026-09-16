@@ -99,7 +99,7 @@ paginación de momento (ver Hito 8).
 
 - [ ] Paginación del historial de sesiones — de momento carga todas de golpe (`observeAll()`); con uso diario sin límite crecerá sin control, solución estándar sería Paging 3 + `PagingSource` de Room
 - [ ] Fecha/hora de fin de sesión en el historial (hoy solo se muestra inicio + duración)
-- [ ] Detalle de series/ejercicios por sesión en el historial (los datos ya existen en `session_set_logs`)
+- [x] Detalle de series/ejercicios por sesión en el historial (los datos ya existen en `session_set_logs`)
 - [ ] Filtros/búsqueda y borrar sesión desde el historial
 - [ ] Entrada por corona rotatoria en el reloj — API de Wear Compose acotada, mejora de UX de entrada
 - [ ] Importar rutina desde archivo (CSV o JSON) en el teléfono — requiere parsing/validación y nueva UI de importación
