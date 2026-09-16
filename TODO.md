@@ -93,7 +93,7 @@ paginación de momento (ver Hito 8).
 - [x] Al completar una serie, hacer scroll para que el título del ejercicio siguiente sea visible (ya sea la siguiente serie del mismo ejercicio o la primera serie del ejercicio siguiente) — en general, revisar la posición de scroll por defecto de `ScalingLazyColumn` en cada cambio de vista
 - [ ] La pantalla se apaga demasiado rápido durante el entreno y el reloj vuelve a la esfera de inicio inmediatamente — revisar `Wearable`/ambient mode y si hace falta mantener la pantalla encendida (`Screen.keepScreenOn` o el ambient mode de Wear Compose) mientras la app está activa
 - [ ] A veces, al volver a la app tras salir de ella, la app no responde — investigar causa (posible problema de lifecycle/estado tras `onStop`/`onDestroy` tratado, o bloqueo en corrutina/sync)
-- [ ] Los botones +/- de peso en `ActiveWorkoutScreen` incrementan/decrementan siempre en pasos de 2.5 kg — cambiar a un paso variable según el rango: de 0 a 10 kg valores enteros (paso 1), de 10 a 40 kg pasos de 2.5 aproximando siempre al multiplo mas cercano de 2.5, y de 40 kg en adelante paso 5 y siendo múltiplos de 5
+- [x] Los botones +/- de peso en `ActiveWorkoutScreen` incrementan/decrementan siempre en pasos de 2.5 kg — cambiar a un paso variable según el rango: de 0 a 10 kg valores enteros (paso 1), de 10 a 40 kg pasos de 2.5 aproximando siempre al multiplo mas cercano de 2.5, y de 40 kg en adelante paso 5 y siendo múltiplos de 5. Decisión sobre el cruce de rango en el límite de 10 kg (el único ambiguo: 40 kg ya cae limpio en ambos lados): al bajar desde 10 kg exactos, se salta directamente a valores enteros (10 → 9), en vez de dar un paso de 2.5 (10 → 7.5)
 
 ### Funcionalidad, por coste-beneficio
 

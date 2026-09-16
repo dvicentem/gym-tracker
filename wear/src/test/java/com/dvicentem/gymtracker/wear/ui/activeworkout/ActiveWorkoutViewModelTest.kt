@@ -56,8 +56,24 @@ class ActiveWorkoutViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun newViewModel() =
+    private fun newViewModel(routine: RoutineWithExercises = this.routine) =
         ActiveWorkoutViewModel(routine, SessionRepository(FakeSessionDao()))
+
+    private fun singleExerciseRoutine(targetWeightKg: Double) = RoutineWithExercises(
+        routineId = 1L,
+        routineName = "Test",
+        exercises = listOf(
+            RoutineExerciseDetail(
+                routineExerciseId = 1L,
+                exerciseId = 10L,
+                exerciseName = "Exercise",
+                orderIndex = 0,
+                targetWeightKg = targetWeightKg,
+                targetReps = 10,
+                targetSets = 1
+            )
+        )
+    )
 
     @Test
     fun `completing a set within an exercise advances the set index only`() = runTest(testDispatcher) {
@@ -126,7 +142,7 @@ class ActiveWorkoutViewModelTest {
     fun `previousExercise goes back and resets targets`() = runTest(testDispatcher) {
         val viewModel = newViewModel()
         viewModel.skipExercise()
-        viewModel.adjustWeight(5.0)
+        viewModel.adjustWeight(increment = true)
 
         viewModel.previousExercise()
 
@@ -142,7 +158,7 @@ class ActiveWorkoutViewModelTest {
     fun `adjustWeight never goes below zero`() = runTest(testDispatcher) {
         val viewModel = newViewModel()
 
-        viewModel.adjustWeight(-1000.0)
+        repeat(50) { viewModel.adjustWeight(increment = false) }
 
         assertEquals(0.0, viewModel.uiState.value.currentWeightKg, 0.0)
     }
@@ -154,5 +170,104 @@ class ActiveWorkoutViewModelTest {
         viewModel.adjustReps(-1000)
 
         assertEquals(0, viewModel.uiState.value.currentReps)
+    }
+
+    @Test
+    fun `adjustWeight steps by 1kg below 10kg`() = runTest(testDispatcher) {
+        val viewModel = newViewModel(singleExerciseRoutine(5.0))
+
+        viewModel.adjustWeight(increment = true)
+
+        assertEquals(6.0, viewModel.uiState.value.currentWeightKg, 0.0)
+    }
+
+    @Test
+    fun `adjustWeight steps down by 1kg below 10kg`() = runTest(testDispatcher) {
+        val viewModel = newViewModel(singleExerciseRoutine(5.0))
+
+        viewModel.adjustWeight(increment = false)
+
+        assertEquals(4.0, viewModel.uiState.value.currentWeightKg, 0.0)
+    }
+
+    @Test
+    fun `adjustWeight steps by 2_5kg between 10 and 40kg`() = runTest(testDispatcher) {
+        val viewModel = newViewModel(singleExerciseRoutine(20.0))
+
+        viewModel.adjustWeight(increment = true)
+
+        assertEquals(22.5, viewModel.uiState.value.currentWeightKg, 0.0)
+    }
+
+    @Test
+    fun `adjustWeight steps down by 2_5kg between 10 and 40kg`() = runTest(testDispatcher) {
+        val viewModel = newViewModel(singleExerciseRoutine(20.0))
+
+        viewModel.adjustWeight(increment = false)
+
+        assertEquals(17.5, viewModel.uiState.value.currentWeightKg, 0.0)
+    }
+
+    @Test
+    fun `adjustWeight steps by 5kg at 40kg and above`() = runTest(testDispatcher) {
+        val viewModel = newViewModel(singleExerciseRoutine(50.0))
+
+        viewModel.adjustWeight(increment = true)
+
+        assertEquals(55.0, viewModel.uiState.value.currentWeightKg, 0.0)
+    }
+
+    @Test
+    fun `adjustWeight steps down by 5kg at 40kg and above`() = runTest(testDispatcher) {
+        val viewModel = newViewModel(singleExerciseRoutine(50.0))
+
+        viewModel.adjustWeight(increment = false)
+
+        assertEquals(45.0, viewModel.uiState.value.currentWeightKg, 0.0)
+    }
+
+    @Test
+    fun `adjustWeight rounds an unaligned weight to the nearest step`() = runTest(testDispatcher) {
+        val viewModel = newViewModel(singleExerciseRoutine(23.3))
+
+        viewModel.adjustWeight(increment = true)
+
+        assertEquals(25.0, viewModel.uiState.value.currentWeightKg, 0.0)
+    }
+
+    @Test
+    fun `adjustWeight crossing up from 9kg lands cleanly on 10kg`() = runTest(testDispatcher) {
+        val viewModel = newViewModel(singleExerciseRoutine(9.0))
+
+        viewModel.adjustWeight(increment = true)
+
+        assertEquals(10.0, viewModel.uiState.value.currentWeightKg, 0.0)
+    }
+
+    @Test
+    fun `adjustWeight crossing down from 10kg drops to the nearest integer`() = runTest(testDispatcher) {
+        val viewModel = newViewModel(singleExerciseRoutine(10.0))
+
+        viewModel.adjustWeight(increment = false)
+
+        assertEquals(9.0, viewModel.uiState.value.currentWeightKg, 0.0)
+    }
+
+    @Test
+    fun `adjustWeight crossing up from 37_5kg lands cleanly on 40kg`() = runTest(testDispatcher) {
+        val viewModel = newViewModel(singleExerciseRoutine(37.5))
+
+        viewModel.adjustWeight(increment = true)
+
+        assertEquals(40.0, viewModel.uiState.value.currentWeightKg, 0.0)
+    }
+
+    @Test
+    fun `adjustWeight crossing down from 40kg lands cleanly on 35kg`() = runTest(testDispatcher) {
+        val viewModel = newViewModel(singleExerciseRoutine(40.0))
+
+        viewModel.adjustWeight(increment = false)
+
+        assertEquals(35.0, viewModel.uiState.value.currentWeightKg, 0.0)
     }
 }

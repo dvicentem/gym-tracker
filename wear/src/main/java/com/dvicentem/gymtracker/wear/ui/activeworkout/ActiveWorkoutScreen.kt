@@ -67,8 +67,8 @@ fun ActiveWorkoutScreen(
             StepperRow(
                 label = "Peso",
                 value = "${uiState.currentWeightKg} kg",
-                onDecrease = { viewModel.adjustWeight(-2.5) },
-                onIncrease = { viewModel.adjustWeight(2.5) }
+                onDecrease = { viewModel.adjustWeight(increment = false) },
+                onIncrease = { viewModel.adjustWeight(increment = true) }
             )
         }
         item {

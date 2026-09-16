@@ -84,8 +84,8 @@ class ActiveWorkoutViewModel(
         }
     }
 
-    fun adjustWeight(deltaKg: Double) {
-        weightKg = (weightKg + deltaKg).coerceAtLeast(0.0)
+    fun adjustWeight(increment: Boolean) {
+        weightKg = computeNextWeightKg(weightKg, increment).coerceAtLeast(0.0)
         _uiState.value = buildState()
     }
 
@@ -102,6 +102,32 @@ class ActiveWorkoutViewModel(
         } else {
             _uiState.value = buildState(finished = true)
         }
+    }
+
+    private fun weightStepFor(weightKg: Double): Double = when {
+        weightKg < 10.0 -> 1.0
+        weightKg < 40.0 -> 2.5
+        else -> 5.0
+    }
+
+    private fun roundToStep(value: Double, step: Double): Double =
+        Math.round(value / step) * step
+
+    private fun computeNextWeightKg(current: Double, increment: Boolean): Double {
+        val step = weightStepFor(current)
+        val stepped = roundToStep(if (increment) current + step else current - step, step)
+
+        // If `stepped` isn't a clean value in the band it actually landed in (i.e. we
+        // crossed a boundary and the old band's step doesn't fit the new band), redo
+        // the step using the destination band's own step size instead.
+        val destinationStep = weightStepFor(stepped)
+        if (destinationStep == step || roundToStep(stepped, destinationStep) == stepped) {
+            return stepped
+        }
+        return roundToStep(
+            if (increment) current + destinationStep else current - destinationStep,
+            destinationStep
+        )
     }
 
     private fun resetSetAndTargetsForCurrentExercise() {
