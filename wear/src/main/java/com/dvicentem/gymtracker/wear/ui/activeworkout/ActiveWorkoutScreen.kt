@@ -15,6 +15,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.wear.compose.foundation.lazy.AutoCenteringParams
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material.MaterialTheme
@@ -48,14 +49,15 @@ fun ActiveWorkoutScreen(
 
     if (uiState.isFinished) return
 
-    val listState = rememberScalingLazyListState()
-    LaunchedEffect(uiState.exerciseIndex) {
+    val listState = rememberScalingLazyListState(initialCenterItemIndex = 2)
+    LaunchedEffect(uiState.exerciseIndex, uiState.setIndex) {
         listState.animateScrollToItem(0)
     }
 
     ScalingLazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = listState,
+        autoCentering = AutoCenteringParams(itemIndex = 2),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         item { Text(text = "Ejercicio ${uiState.exerciseIndex + 1}/${uiState.exerciseCount}", style = MaterialTheme.typography.caption2) }
