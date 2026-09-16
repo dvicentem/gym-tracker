@@ -1,7 +1,6 @@
 package com.dvicentem.gymtracker.wear.ui.summary
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -11,6 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 import com.dvicentem.gymtracker.wear.GymTrackerWearApplication
@@ -26,24 +26,30 @@ fun WorkoutSummaryScreen(routineName: String, sessionId: String, onFinish: () ->
         }
     )
 
-    Column(
+    ScalingLazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
+            .padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            text = "¡Entrenamiento completado!",
-            style = MaterialTheme.typography.title3,
-            textAlign = TextAlign.Center
-        )
-        Text(text = routineName, style = MaterialTheme.typography.body1, textAlign = TextAlign.Center)
-        Text(
-            text = "Guardado en el reloj. Se enviará al teléfono automáticamente en cuanto haya conexión.",
-            style = MaterialTheme.typography.caption2,
-            textAlign = TextAlign.Center
-        )
-        AppChip(text = "Finalizar", onClick = { viewModel.finishAndSend(onFinish) })
+        item {
+            Text(
+                text = "¡Entrenamiento completado!",
+                style = MaterialTheme.typography.title3,
+                textAlign = TextAlign.Center
+            )
+        }
+        item { Text(text = routineName, style = MaterialTheme.typography.body1, textAlign = TextAlign.Center) }
+        item {
+            Text(
+                text = "Guardado en el reloj. Se enviará al teléfono automáticamente en cuanto haya conexión.",
+                style = MaterialTheme.typography.caption2,
+                textAlign = TextAlign.Center
+            )
+        }
+        item {
+            AppChip(text = "Finalizar", onClick = { viewModel.finishAndSend(onFinish) })
+        }
     }
 }
