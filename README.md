@@ -1,5 +1,11 @@
 # Gym Tracker
 
+![Kotlin](https://img.shields.io/badge/Kotlin-2.3.20-7F52FF?logo=kotlin&logoColor=white)
+![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-BOM%202026.08.00-4285F4?logo=jetpackcompose&logoColor=white)
+![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84?logo=android&logoColor=white)
+![Wear OS](https://img.shields.io/badge/Wear%20OS-3%2B%20(API%2030)-4285F4?logo=wearos&logoColor=white)
+![No backend](https://img.shields.io/badge/backend-none%2C%20fully%20local-lightgrey)
+
 An Android app for building gym routines on your phone and following them on your Wear OS watch
 during a workout. No backend, no cloud — everything is stored locally on each device and kept in sync
 directly between the phone and the watch over Bluetooth (Wear OS Data Layer API).
