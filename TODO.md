@@ -106,12 +106,12 @@ paginación de momento (ver Hito 8).
 - [ ] Importar rutina desde archivo (CSV o JSON) en el teléfono — requiere parsing/validación y nueva UI de importación
 - [ ] Soporte para sensores de frecuencia cardíaca durante el entreno en el reloj — API de hardware nueva, permisos runtime, posible esquema Room y DTO de sync nuevos
 
-## Hito 9 — Flujo de pull requests (pendiente)
+## Hito 9 — Flujo de pull requests ✅
 
-El repo hoy es solo local: sin remote configurado, solo existe la rama `master` (no `main`), y `gh`
-CLI no está instalado. Antes de poder trabajar con PRs hace falta:
+El remoto es `dvicentem/gym-tracker` en GitHub y la rama principal es `main`. GitHub Actions
+(`.github/workflows/tests.yml`) ejecuta los tests de `data`, `app` y `wear` en cada pull request y en
+cada push a `main`; si algo falla, los informes quedan adjuntos a la ejecución.
 
-- [ ] Crear el remoto en GitHub y añadirlo como `origin` (`gh repo create` o creación manual + `git remote add`)
-- [ ] Instalar y autenticar `gh` CLI (`brew install gh` + `gh auth login`) — opcional pero recomendado para `gh pr create` desde aquí
-- [ ] Crear/renombrar la rama `main` y hacer el primer push (hoy todo el historial está en `master`)
-- [ ] Configurar credenciales de push (SSH key o token HTTPS) para el remoto
+- [x] Crear el remoto en GitHub y añadirlo como `origin`
+- [x] Crear la rama `main` y hacer el primer push
+- [x] Ejecutar los tests en cada pull request con GitHub Actions
