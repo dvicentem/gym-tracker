@@ -34,6 +34,8 @@ class FakeSessionDao : SessionDao {
     override suspend fun getSetLogsForSession(sessionId: String): List<SessionSetLogEntity> =
         setLogs.filter { it.sessionId == sessionId }.sortedBy { it.completedAt }
 
+    override suspend fun routineExists(routineId: Long): Boolean = true
+
     override suspend fun deleteSession(sessionId: String) {
         sessions.remove(sessionId)
         setLogs.removeAll { it.sessionId == sessionId }

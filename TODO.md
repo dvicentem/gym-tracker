@@ -119,6 +119,6 @@ cada push a `main`; si algo falla, los informes quedan adjuntos a la ejecución.
 ## Hito 10 — No perder ningún entreno (en curso)
 
 - [x] Sincronizar una rutina ya no quita sus ejercicios de las demás rutinas del reloj, y volver a guardar una rutina ya no desvincula sus sesiones anteriores: `@Upsert` en vez de `REPLACE`, que en SQLite borra la fila y dispara las acciones de las claves foráneas. Cubierto por `RoutineRepositoryTest`, sobre una base de datos real con Robolectric
-- [ ] Guardar en el teléfono un entreno cuya rutina ya se ha borrado
+- [x] Un entreno cuya rutina ya se ha borrado se guarda en el teléfono sin enlace a ella, con su nombre y todas sus series (`SessionDao.applySyncedSession`). Antes la clave foránea rechazaba la sesión entera. Cubierto por `SyncedSessionTest`
 - [ ] Nombre de rutina con «/» o vacío: rompe la navegación al resumen en el reloj
 - [ ] Un ejercicio repetido en una rutina sobrescribe sus series
