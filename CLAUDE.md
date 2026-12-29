@@ -13,7 +13,8 @@ sync by the `sync` module.
 ## Build system
 
 Gradle multi-module Kotlin project (Kotlin 2.3.20, AGP 9.4.0, Compose BOM 2026.08.00), built with the
-version catalog at `gradle/libs.versions.toml`. No CI config exists yet.
+version catalog at `gradle/libs.versions.toml`. GitHub Actions (`.github/workflows/tests.yml`) runs the
+`data`, `app` and `wear` unit tests on every pull request and on every push to `main`.
 
 ### Common commands
 
@@ -30,7 +31,7 @@ version catalog at `gradle/libs.versions.toml`. No CI config exists yet.
 ./gradlew :data:testDebugUnitTest :app:testDebugUnitTest :wear:testDebugUnitTest   # plain JUnit unit tests (no emulator/Robolectric)
 ```
 
-There is no lint configuration or CI in this repository yet — don't assume `./gradlew lint` does anything
+There is no lint configuration in this repository yet, and CI only runs the unit tests — don't assume `./gradlew lint` does anything
 meaningful. `data`, `app` and `wear` do have JUnit unit tests under `src/test/`, covering pure-Kotlin/JVM
 logic (deterministic set-log IDs and session-apply idempotency in `data`, numeric input sanitizing on the
 phone, `ActiveWorkoutViewModel`'s state machine on the watch via a `FakeSessionDao`) — no Robolectric or
