@@ -9,7 +9,9 @@ data class SetLogSyncDto(
     val setNumber: Int,
     val weightKg: Double,
     val reps: Int,
-    val completedAtEpochMillis: Long
+    val completedAtEpochMillis: Long,
+    // Null when the watch runs an app version that didn't send it.
+    val exerciseIndex: Int? = null
 )
 
 @Serializable

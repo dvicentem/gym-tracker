@@ -49,6 +49,7 @@ class ActiveWorkoutViewModel(
 
     fun completeSet() {
         val exercise = routine.exercises[exerciseIndex]
+        val completedExerciseIndex = exerciseIndex
         val completedSetNumber = setIndex + 1
         val completedWeightKg = weightKg
         val completedReps = reps
@@ -60,7 +61,8 @@ class ActiveWorkoutViewModel(
                 exerciseNameSnapshot = exercise.exerciseName,
                 setNumber = completedSetNumber,
                 actualWeightKg = completedWeightKg,
-                actualReps = completedReps
+                actualReps = completedReps,
+                exerciseIndex = completedExerciseIndex
             )
         }
 

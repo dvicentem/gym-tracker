@@ -105,6 +105,9 @@ type has exactly one writer, so there is no bidirectional conflict resolution to
   completed sets (actual weight/reps, not the target). `SessionRepository.startSession`/`recordSet` are
   called by the watch as the workout progresses; `SessionRepository.finishSession` reads back the full
   session for sending; `applySyncedSession` is what the phone calls on receipt.
+- Schema changes need a version bump, a migration and a case in `GymDatabaseMigrationTest`, which builds the
+  old database from the exported `data/schemas/`. The phone and the watch update separately, so new sync DTO
+  fields also need a default value.
 - `RoutineExerciseEntity` has a foreign key to `ExerciseEntity`. Because the watch has its own, initially
   empty `exercises` table, `RoutineSyncListenerService` (wear) must upsert every referenced exercise
   *before* upserting the routine, or the FK insert fails.
@@ -113,7 +116,9 @@ type has exactly one writer, so there is no bidirectional conflict resolution to
 - IDs: routines/exercises use Room's `autoGenerate` `Long` (phone-authored, then propagated verbatim to
   the watch). `WorkoutSessionEntity.id` is a client-generated `UUID` string (created independently on
   the watch with no coordinating writer). `SessionSetLogEntity.id` is instead a deterministic
-  `"$sessionId:$exerciseId:$setNumber"` key — re-applying the same set (a Data Layer redelivery, a
+  `"$sessionId:$exerciseIndex:$exerciseId:$setNumber"` key (`exerciseIndex` is the exercise's position in the
+  routine, since a routine can repeat an exercise; sets recorded before schema version 2 have no index and
+  keep the old three-part key) — re-applying the same set (a Data Layer redelivery, a
   future retry, or the user going back with `previousExercise()` to redo a set) replaces the row via
   Room's `OnConflictStrategy.REPLACE` instead of creating a duplicate. Don't switch it back to a random
   UUID default — that was a real bug (see Hito 6 in `TODO.md`).
