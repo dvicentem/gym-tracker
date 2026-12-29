@@ -36,8 +36,8 @@ meaningful. `data`, `app` and `wear` do have JUnit unit tests under `src/test/`,
 logic (deterministic set-log IDs and session-apply idempotency in `data`, numeric input sanitizing on the
 phone, `ActiveWorkoutViewModel`'s state machine on the watch via a `FakeSessionDao`). `data` also has
 Robolectric tests that run the repositories against a real in-memory `GymDatabase` — use those, not a fake
-DAO, for anything that depends on foreign keys. There is no Compose UI testing infrastructure, so Compose
-rendering still isn't covered.
+DAO, for anything that depends on foreign keys. `wear` has one Compose test, `WearNavHostTest`, that walks
+through whole workouts in the real navigation graph (also on Robolectric). The phone's screens aren't covered.
 
 ### Running and testing on emulators
 
@@ -161,7 +161,8 @@ and exposes repositories/senders as public `lateinit var`s; screens read them vi
 `LocalContext.current.applicationContext as GymTrackerApplication` and build ViewModels through a
 one-line `ViewModelFactory { ... }` (`di/ViewModelFactory.kt`, duplicated in both modules) that just
 wraps a lambda. Navigation is a single `NavHost`/`SwipeDismissableNavHost` per app
-(`AppNavHost.kt` / `WearNavHost.kt`) with routes built from string templates, not typed nav args.
+(`AppNavHost.kt` / `WearNavHost.kt`) with routes built from string templates, not typed nav args — put
+only ids in them, never user-entered text such as a routine name, which can be empty or contain `/`.
 
 Phone screens: `RoutineListScreen` → `RoutineEditorScreen` (+ `ExercisePickerSheet` bottom sheet) →
 saving pushes to the watch via `RoutineSyncSender`.
