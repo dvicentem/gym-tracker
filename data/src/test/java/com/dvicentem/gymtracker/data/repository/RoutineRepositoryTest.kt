@@ -4,9 +4,12 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.dvicentem.gymtracker.data.db.GymDatabase
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -83,5 +86,78 @@ class RoutineRepositoryTest {
         assertEquals(routineId, savedId)
         assertEquals("Leg day", routines.getRoutineWithExercisesOnce(routineId)!!.routineName)
         assertEquals(listOf("Lunge"), exerciseNames(routineId))
+    }
+
+    private fun imported(routine: String, vararg exerciseNames: String) =
+        NewRoutineInput(routine, exerciseNames.map { NewRoutineExerciseInput(it, 60.0, targetReps = 10, targetSets = 3) })
+
+    @Test
+    fun `importing reuses exercises whatever their case, accents or spacing`() = runBlocking {
+        val existing = exercises.createExercise("Elevación lateral", notes = null)
+
+        val ids = routines.importRoutines(
+            listOf(
+                imported("Hombro", " elevacion  LATERAL ", "Press militar"),
+                imported("Empuje", "press militar", "Press militar")
+            )
+        )
+
+        val hombro = routines.getRoutineWithExercisesOnce(ids[0])!!.exercises
+        val empuje = routines.getRoutineWithExercisesOnce(ids[1])!!.exercises
+        assertEquals(existing, hombro[0].exerciseId)
+        assertEquals(listOf(hombro[1].exerciseId, hombro[1].exerciseId), empuje.map { it.exerciseId })
+        assertEquals(listOf("Elevación lateral", "Press militar"), exercises.observeAll().first().map { it.name })
+    }
+
+    @Test
+    fun `importing keeps the order and the target values`() = runBlocking {
+        val ids = routines.importRoutines(
+            listOf(
+                NewRoutineInput(
+                    "Pierna",
+                    listOf(
+                        NewRoutineExerciseInput("Sentadilla", 142.5, targetReps = 5, targetSets = 4),
+                        NewRoutineExerciseInput("Prensa", 200.0, targetReps = 12, targetSets = 3)
+                    )
+                ),
+                imported("Tirón", "Dominadas")
+            )
+        )
+
+        assertEquals(listOf("Pierna", "Tirón"), routines.observeAll().first().map { it.name })
+        val pierna = routines.getRoutineWithExercisesOnce(ids[0])!!.exercises
+        assertEquals(listOf("Sentadilla", "Prensa"), pierna.map { it.exerciseName })
+        assertEquals(listOf(142.5, 200.0), pierna.map { it.targetWeightKg })
+        assertEquals(listOf(5 to 4, 12 to 3), pierna.map { it.targetReps to it.targetSets })
+    }
+
+    @Test
+    fun `importing never changes a routine with the same name`() = runBlocking {
+        val squat = exercises.createExercise("Sentadilla", notes = null)
+        val existing = routines.saveRoutine(routineId = null, name = "Pierna", exercises = listOf(input(squat)))
+
+        val ids = routines.importRoutines(listOf(imported("Pierna", "Prensa")))
+
+        assertNotEquals(existing, ids.single())
+        assertEquals(listOf("Sentadilla"), exerciseNames(existing))
+        assertEquals(listOf("Prensa"), exerciseNames(ids.single()))
+    }
+
+    @Test
+    fun `a failed import saves nothing`() = runBlocking {
+        database.openHelper.writableDatabase.execSQL(
+            """
+            CREATE TRIGGER reject_second BEFORE INSERT ON routines WHEN NEW.name = 'Tirón'
+            BEGIN SELECT RAISE(ABORT, 'rejected'); END
+            """
+        )
+
+        val result = runCatching {
+            routines.importRoutines(listOf(imported("Empuje", "Press banca"), imported("Tirón", "Dominadas")))
+        }
+
+        assertTrue(result.isFailure)
+        assertEquals(emptyList<String>(), routines.observeAll().first().map { it.name })
+        assertEquals(emptyList<String>(), exercises.observeAll().first().map { it.name })
     }
 }

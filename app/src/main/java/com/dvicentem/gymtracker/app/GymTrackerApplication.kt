@@ -1,6 +1,7 @@
 package com.dvicentem.gymtracker.app
 
 import android.app.Application
+import com.dvicentem.gymtracker.app.import.RoutineImporter
 import com.dvicentem.gymtracker.data.db.GymDatabase
 import com.dvicentem.gymtracker.data.repository.ExerciseRepository
 import com.dvicentem.gymtracker.data.repository.RoutineRepository
@@ -21,6 +22,9 @@ class GymTrackerApplication : Application() {
     lateinit var routineSyncSender: RoutineSyncSender
         private set
 
+    lateinit var routineImporter: RoutineImporter
+        private set
+
     override fun onCreate() {
         super.onCreate()
         val database = GymDatabase.getInstance(this)
@@ -28,5 +32,6 @@ class GymTrackerApplication : Application() {
         routineRepository = RoutineRepository(database.routineDao())
         sessionRepository = SessionRepository(database.sessionDao())
         routineSyncSender = RoutineSyncSender(this)
+        routineImporter = RoutineImporter(routineRepository, routineSyncSender::pushRoutine)
     }
 }

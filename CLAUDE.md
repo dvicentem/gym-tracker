@@ -36,7 +36,7 @@ meaningful. `data`, `app` and `wear` do have JUnit unit tests under `src/test/`,
 logic (deterministic set-log IDs and session-apply idempotency in `data`, numeric input sanitizing on the
 phone, `ActiveWorkoutViewModel`'s state machine on the watch via a `FakeSessionDao`). `data` also has
 Robolectric tests that run the repositories against a real in-memory `GymDatabase` — use those, not a fake
-DAO, for anything that depends on foreign keys. `wear` has one Compose test, `WearNavHostTest`, that walks
+DAO, for anything that depends on foreign keys (`app` has them too, for `RoutineImporter`). `wear` has one Compose test, `WearNavHostTest`, that walks
 through whole workouts in the real navigation graph (also on Robolectric). The phone's screens aren't covered.
 
 ### Running and testing on emulators
@@ -100,7 +100,9 @@ type has exactly one writer, so there is no bidirectional conflict resolution to
   of exercises, each with a target weight/reps/sets. `RoutineRepository.saveRoutine` is the phone's
   entry point (auto-generates ids); `RoutineRepository.upsertSyncedRoutine` is what the watch calls when
   it receives a routine over sync — it writes to an explicit id instead of generating one, so repeated
-  syncs of the same routine overwrite the same rows.
+  syncs of the same routine overwrite the same rows. `RoutineRepository.importRoutines` saves routines read
+  from a file on the phone in one transaction, matching exercises by name; `RoutineImporter` (`app/.../import/`)
+  calls it and then pushes each routine to the watch.
 - `WorkoutSessionEntity` / `SessionSetLogEntity`: a session is a routine's name snapshot plus a list of
   completed sets (actual weight/reps, not the target). `SessionRepository.startSession`/`recordSet` are
   called by the watch as the workout progresses; `SessionRepository.finishSession` reads back the full
