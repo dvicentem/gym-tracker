@@ -132,4 +132,99 @@ class RoutineImportSchemaTest {
         assertEquals(emptyList<ImportedRoutine>(), result.routines)
         assertEquals(emptyList<String>(), result.skippedExerciseNames)
     }
+
+    @Test
+    fun `weight written as text keeps its own unit`() {
+        val raw = """
+            {
+              "name": "Push",
+              "unit": "lb",
+              "exercises": [
+                { "name": "Bench press", "sets": 3, "reps": 8, "weight": "100 lb" },
+                { "name": "Dip", "sets": 3, "reps": 8, "weight": "20 kg" }
+              ]
+            }
+        """.trimIndent()
+
+        val weights = parseRoutineImport(raw).routines.single().exercises.map { it.targetWeightKg }
+        val withoutRoutineUnit = parseRoutineImport(raw.replace("\"unit\": \"lb\",", ""))
+            .routines.single().exercises.map { it.targetWeightKg }
+
+        assertEquals(listOf(45.4, 20.0), weights)
+        assertEquals(listOf(45.4, 20.0), withoutRoutineUnit)
+    }
+
+    @Test
+    fun `named routine reports the exercises it drops`() {
+        val raw = """
+            {
+              "routines": [
+                {
+                  "name": "Pierna",
+                  "exercises": [
+                    { "name": "Sentadilla", "sets": 5, "reps": 5 },
+                    { "name": "Prensa", "sets": 3 }
+                  ]
+                },
+                { "name": "Gemelo", "exercises": [ { "name": "Elevaciones", "reps": 15 } ] }
+              ]
+            }
+        """.trimIndent()
+
+        val result = parseRoutineImport(raw)
+
+        assertEquals(listOf("Pierna"), result.routines.map { it.name })
+        assertEquals(listOf("Prensa", "Elevaciones"), result.skippedExerciseNames)
+    }
+
+    @Test
+    fun `named routine with bare exercise names uses defaults`() {
+        val routine = parseRoutineImport(""" { "name": "Pierna", "exercises": ["Sentadilla", "Prensa"] } """)
+            .routines.single()
+
+        assertEquals("Pierna", routine.name)
+        assertEquals(
+            listOf(ImportedExercise("Sentadilla", 0.0, 10, 3), ImportedExercise("Prensa", 0.0, 10, 3)),
+            routine.exercises
+        )
+    }
+
+    @Test
+    fun `csv with a name column and no routine column is a single routine`() {
+        val result = parseRoutineImport("nombre,series,reps,peso\nPress banca,3,8,50\nFondos,3,10,0")
+
+        val routine = result.routines.single()
+        assertEquals("Rutina importada", routine.name)
+        assertEquals(listOf("Press banca", "Fondos"), routine.exercises.map { it.name })
+    }
+
+    @Test
+    fun `csv tells the routine from the exercise whatever the column order`() {
+        val exerciseFirst = parseRoutineImport("nombre,rutina,series,reps\nPress banca,Empuje,3,8\nFondos,Empuje,3,10")
+        val nameIsRoutine = parseRoutineImport("nombre,ejercicio,series,reps\nEmpuje,Press banca,3,8\nEmpuje,Fondos,3,10")
+
+        for (result in listOf(exerciseFirst, nameIsRoutine)) {
+            val routine = result.routines.single()
+            assertEquals("Empuje", routine.name)
+            assertEquals(listOf("Press banca", "Fondos"), routine.exercises.map { it.name })
+        }
+    }
+
+    @Test
+    fun `csv weight headers can carry the unit`() {
+        fun weightOf(csv: String) = parseRoutineImport(csv).routines.single().exercises.single().targetWeightKg
+
+        assertEquals(50.0, weightOf("ejercicio,series,reps,Peso (kg)\nFondos,3,8,50"), 0.01)
+        assertEquals(45.4, weightOf("ejercicio,series,reps,Peso (lb)\nFondos,3,8,100"), 0.01)
+        assertEquals(45.4, weightOf("ejercicio,series,reps,lb\nFondos,3,8,100"), 0.01)
+    }
+
+    @Test
+    fun `csv unit column applies to its own row`() {
+        val raw = "ejercicio,series,reps,peso,unidad\nPress banca,3,8,100,lb\nFondos,3,8,20,kg"
+
+        val exercises = parseRoutineImport(raw).routines.single().exercises
+
+        assertEquals(listOf(45.4, 20.0), exercises.map { it.targetWeightKg })
+    }
 }
