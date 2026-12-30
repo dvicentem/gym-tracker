@@ -116,7 +116,9 @@ cada push a `main`; si algo falla, los informes quedan adjuntos a la ejecución.
 - [x] Crear la rama `main` y hacer el primer push
 - [x] Ejecutar los tests en cada pull request con GitHub Actions
 
-## Hito 10 — No perder ningún entreno (en curso)
+## Hito 10 — No perder ningún entreno ✅
+
+Probado en el teléfono y en el Samsung Watch 7 el 30 de diciembre de 2026.
 
 - [x] Sincronizar una rutina ya no quita sus ejercicios de las demás rutinas del reloj, y volver a guardar una rutina ya no desvincula sus sesiones anteriores: `@Upsert` en vez de `REPLACE`, que en SQLite borra la fila y dispara las acciones de las claves foráneas. Cubierto por `RoutineRepositoryTest`, sobre una base de datos real con Robolectric
 - [x] Un entreno cuya rutina ya se ha borrado se guarda en el teléfono sin enlace a ella, con su nombre y todas sus series (`SessionDao.applySyncedSession`). Antes la clave foránea rechazaba la sesión entera. Cubierto por `SyncedSessionTest`
