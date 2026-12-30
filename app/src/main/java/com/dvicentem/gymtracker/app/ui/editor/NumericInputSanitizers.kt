@@ -1,8 +1,14 @@
 package com.dvicentem.gymtracker.app.ui.editor
 
-// Numeric fields are constrained to the range [0, 99].
+/** Highest target weight the editor lets the user type; imported weights are capped to it too. */
+internal const val MAX_WEIGHT_KG = 999.9
+
+private const val MAX_WEIGHT_INTEGER_DIGITS = 3
+
+// Reps and sets are constrained to the range [0, 99].
 internal fun sanitizeIntegerInput(raw: String): String = raw.filter { it.isDigit() }.take(2)
 
+// Weights are constrained to the range [0, MAX_WEIGHT_KG], with one decimal.
 internal fun sanitizeDecimalInput(raw: String): String {
     val sb = StringBuilder()
     var dotSeen = false
@@ -10,18 +16,15 @@ internal fun sanitizeDecimalInput(raw: String): String {
     var decimalsAfterDot = 0
     for (c in raw) {
         when {
-            c.isDigit() && !dotSeen && integerDigits < 2 -> {
+            c.isDigit() && !dotSeen && integerDigits < MAX_WEIGHT_INTEGER_DIGITS -> {
                 sb.append(c)
                 integerDigits++
             }
             c.isDigit() && dotSeen && decimalsAfterDot < 1 -> {
-                val integerPart = sb.toString().substringBefore('.').ifEmpty { "0" }.toInt()
-                if (integerPart < 99) {
-                    sb.append(c)
-                    decimalsAfterDot++
-                }
+                sb.append(c)
+                decimalsAfterDot++
             }
-            (c == '.' || c == ',') && !dotSeen && sb.toString().ifEmpty { "0" }.toInt() < 99 -> {
+            (c == '.' || c == ',') && !dotSeen -> {
                 sb.append('.')
                 dotSeen = true
             }

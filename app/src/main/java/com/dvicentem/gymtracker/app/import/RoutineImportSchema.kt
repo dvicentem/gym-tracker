@@ -1,5 +1,6 @@
 package com.dvicentem.gymtracker.app.import
 
+import com.dvicentem.gymtracker.app.ui.editor.MAX_WEIGHT_KG
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -162,7 +163,7 @@ private fun parseWeightKg(text: String, isLb: Boolean): Double? {
     val match = Regex("(-?\\d+(?:[.,]\\d+)?)\\s*(\\p{L}*)").find(text) ?: return null
     val number = match.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return null
     val kg = if (isLbUnit(match.groupValues[2]) ?: isLb) number / LB_PER_KG else number
-    return kg.coerceIn(0.0, 99.9).round1()
+    return kg.coerceIn(0.0, MAX_WEIGHT_KG).round1()
 }
 
 /** Null when the text isn't a known unit, so the caller can fall back to a less specific one. */
