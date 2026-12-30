@@ -80,6 +80,29 @@ Versión mínima: nueva `SessionDao.observeAll()`/`SessionRepository.observeAll(
 (verificado revirtiendo temporalmente el cálculo de horas y comprobando que el test falla). Sin
 paginación de momento (ver Hito 8).
 
+## Después de v1.0.0 ✅
+
+### Hito 9 — Flujo de pull requests
+
+El remoto es `dvicentem/gym-tracker` en GitHub y la rama principal es `main`. GitHub Actions
+(`.github/workflows/tests.yml`) ejecuta los tests de `data`, `app` y `wear` en cada pull request y en
+cada push a `main`; si algo falla, los informes quedan adjuntos a la ejecución.
+
+- [x] Crear el remoto en GitHub y añadirlo como `origin`
+- [x] Crear la rama `main` y hacer el primer push
+- [x] Ejecutar los tests en cada pull request con GitHub Actions
+
+### Hito 10 — No perder ningún entreno
+
+Probado en el teléfono y en el Samsung Watch 7 el 30 de diciembre de 2026.
+
+- [x] Sincronizar una rutina ya no quita sus ejercicios de las demás rutinas del reloj, y volver a guardar una rutina ya no desvincula sus sesiones anteriores: `@Upsert` en vez de `REPLACE`, que en SQLite borra la fila y dispara las acciones de las claves foráneas. Cubierto por `RoutineRepositoryTest`, sobre una base de datos real con Robolectric
+- [x] Un entreno cuya rutina ya se ha borrado se guarda en el teléfono sin enlace a ella, con su nombre y todas sus series (`SessionDao.applySyncedSession`). Antes la clave foránea rechazaba la sesión entera. Cubierto por `SyncedSessionTest`
+- [x] Un entreno se puede terminar en el reloj se llame como se llame la rutina: la ruta al resumen solo lleva el id de la sesión y el nombre se lee de Room. Antes, un nombre con «/» o vacío cerraba la app al completar la última serie, sin enviar la sesión. Cubierto por `WearNavHostTest`, que recorre entrenos completos en la navegación real
+- [x] Un ejercicio repetido en una rutina conserva las series de cada repetición: cada serie guarda la posición del ejercicio en la rutina (`exerciseIndex`), que pasa a formar parte de su id, y el historial muestra cada repetición por separado. Esquema 1 → 2 con migración automática, probada con datos de la versión 1 en `GymDatabaseMigrationTest`
+- [x] El entreno se termina y se envía solo al llegar al resumen, sin pulsar «Finalizar», y la pantalla espera a que la última serie esté guardada. Al abrir la app, el reloj reenvía los entrenos terminados que el teléfono no ha confirmado (`FinishedSessionSender`)
+- [x] Al abrir la app con un entreno a medias, `RoutineSelectionScreen` pregunta si continuarlo donde se dejó o terminarlo y enviarlo con las series hechas. Los entrenos a medias más antiguos se envían solos con las series que tengan, y los que no tienen ninguna se borran
+
 ## Pendiente (sin versión asignada)
 
 ### Hito 8 — Pulido
@@ -102,17 +125,13 @@ paginación de momento (ver Hito 8).
 - [ ] Fecha/hora de fin de sesión en el historial (hoy solo se muestra inicio + duración)
 - [x] Detalle de series/ejercicios por sesión en el historial (los datos ya existen en `session_set_logs`)
 - [ ] Filtros/búsqueda y borrar sesión desde el historial
-- [ ] Ciclo de vida de la sesión activa en el reloj — hoy `ActiveWorkoutViewModel` genera un `sessionId` nuevo en su constructor cada vez que se entra en `ActiveWorkoutScreen`, así que cerrar la app (o simplemente perder el foco y volver a `RoutineSelectionScreen`) abandona en Room, sin terminar ni sincronizar, cualquier sesión en curso, y reabrir la app arranca otra sesión nueva sin más. Cambiar a: (1) como mucho una sesión abierta (`finishedAt IS NULL`) a la vez — `SessionRepository`/Room necesitan una forma de consultar "la sesión abierta actual" en vez de que cada entrada a la pantalla cree la suya; (2) botón "Cerrar sesión" al final de `ActiveWorkoutScreen` para cerrarla explícitamente en cualquier momento, no solo al terminar la rutina; (3) cierre automático al completar la última serie del último ejercicio — hoy eso solo navega a `WorkoutSummaryScreen`, que además exige pulsar "Finalizar" para marcarla terminada (`WorkoutSummaryViewModel.finishAndSend`) y enviarla al teléfono, así que decidir si ese paso pasa a ser automático también; (4) si se reabre la app con una sesión abierta pendiente, `RoutineSelectionScreen` debe preguntar "continuar entreno" o "cerrar sesión y empezar una nueva" en vez de ir directo a la lista de rutinas
+- [ ] Botón «Cerrar sesión» al final de `ActiveWorkoutScreen`, para terminar el entreno en cualquier momento y no solo al completar la rutina (el resto del ciclo de vida de la sesión está en el Hito 10)
 - [ ] Entrada por corona rotatoria en el reloj — API de Wear Compose acotada, mejora de UX de entrada
-- [ ] Importar rutina desde archivo (CSV o JSON) en el teléfono — requiere parsing/validación y nueva UI de importación
 - [ ] Soporte para sensores de frecuencia cardíaca durante el entreno en el reloj — API de hardware nueva, permisos runtime, posible esquema Room y DTO de sync nuevos
 
-### Hito 9 — Flujo de pull requests
+### Hito 11 — Importar rutinas desde un archivo (en curso)
 
-El repo hoy es solo local: sin remote configurado, solo existe la rama `master` (no `main`), y `gh`
-CLI no está instalado. Antes de poder trabajar con PRs hace falta:
-
-- [ ] Crear el remoto en GitHub y añadirlo como `origin` (`gh repo create` o creación manual + `git remote add`)
-- [ ] Instalar y autenticar `gh` CLI (`brew install gh` + `gh auth login`) — opcional pero recomendado para `gh pr create` desde aquí
-- [ ] Crear/renombrar la rama `main` y hacer el primer push (hoy todo el historial está en `master`)
-- [ ] Configurar credenciales de push (SSH key o token HTTPS) para el remoto
+- [ ] Lector de JSON y CSV (`RoutineImportSchema.kt`): reconoce nombres de campo en español e inglés, convierte libras a kilos y avisa de los ejercicios que descarta. Cubierto por `RoutineImportSchemaTest`
+- [ ] Subir el límite de peso de 99,9 a 999,9 kg en el editor y en el lector
+- [ ] Guardar las rutinas importadas, reutilizando los ejercicios que ya existen, y enviarlas al reloj
+- [ ] Pantalla de importación: elegir el archivo, ver qué se importa y qué se descarta, y confirmar

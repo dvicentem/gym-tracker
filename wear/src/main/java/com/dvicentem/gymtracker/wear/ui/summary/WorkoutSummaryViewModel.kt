@@ -3,42 +3,32 @@ package com.dvicentem.gymtracker.wear.ui.summary
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dvicentem.gymtracker.data.repository.SessionRepository
-import com.dvicentem.gymtracker.sync.SessionResultSyncDto
-import com.dvicentem.gymtracker.sync.SessionSyncSender
-import com.dvicentem.gymtracker.sync.SetLogSyncDto
+import com.dvicentem.gymtracker.wear.sync.FinishedSessionSender
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
+/** Reaching the summary finishes the workout and sends it to the phone; there is nothing to confirm. */
 class WorkoutSummaryViewModel(
-    private val sessionId: String,
-    private val sessionRepository: SessionRepository,
-    private val sessionSyncSender: SessionSyncSender
+    sessionId: String,
+    sessionRepository: SessionRepository,
+    finishedSessionSender: FinishedSessionSender
 ) : ViewModel() {
 
-    fun finishAndSend(onDone: () -> Unit) {
+    private val _routineName = MutableStateFlow("")
+    val routineName: StateFlow<String> = _routineName.asStateFlow()
+
+    init {
         viewModelScope.launch {
-            val result = sessionRepository.finishSession(sessionId)
-            if (result != null) {
-                sessionSyncSender.sendSessionResult(
-                    SessionResultSyncDto(
-                        sessionId = result.session.id,
-                        routineId = result.session.routineId,
-                        routineName = result.session.routineNameSnapshot,
-                        startedAtEpochMillis = result.session.startedAt,
-                        finishedAtEpochMillis = result.session.finishedAt ?: System.currentTimeMillis(),
-                        setLogs = result.setLogs.map {
-                            SetLogSyncDto(
-                                exerciseId = it.exerciseId,
-                                exerciseName = it.exerciseNameSnapshot,
-                                setNumber = it.setNumber,
-                                weightKg = it.actualWeightKg,
-                                reps = it.actualReps,
-                                completedAtEpochMillis = it.completedAt
-                            )
-                        }
-                    )
-                )
-            }
-            onDone()
+            _routineName.value =
+                sessionRepository.getSessionWithSetLogs(sessionId)?.session?.routineNameSnapshot.orEmpty()
+        }
+        viewModelScope.launch {
+            // Leaving the summary right away must not interrupt it.
+            withContext(NonCancellable) { finishedSessionSender.finishAndSend(sessionId) }
         }
     }
 }

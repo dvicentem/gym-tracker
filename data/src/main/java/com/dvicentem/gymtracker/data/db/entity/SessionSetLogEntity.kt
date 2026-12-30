@@ -25,8 +25,12 @@ data class SessionSetLogEntity(
     val actualWeightKg: Double,
     val actualReps: Int,
     val completedAt: Long,
-    // Deterministic on (session, exercise, set number) so re-applying the same set — a resend, a
+    // Position of the exercise in the routine, which tells apart repetitions of the same exercise.
+    // Null in sets recorded before schema version 2; those keep their original id format.
+    val exerciseIndex: Int? = null,
+    // Deterministic on (session, exercise position, exercise, set number) so re-applying the same set — a resend, a
     // Data Layer redelivery, or the user redoing a set via previousExercise() — replaces the row
     // instead of creating a duplicate.
-    @PrimaryKey val id: String = "$sessionId:$exerciseId:$setNumber"
+    @PrimaryKey val id: String =
+        listOfNotNull(sessionId, exerciseIndex, exerciseId, setNumber).joinToString(":")
 )

@@ -29,13 +29,21 @@ private class ReplacingFakeSessionDao : SessionDao {
     }
 
     override suspend fun markFinished(sessionId: String, finishedAt: Long) {
-        sessions[sessionId]?.let { sessions[sessionId] = it.copy(finishedAt = finishedAt) }
+        sessions[sessionId]?.let { sessions[sessionId] = it.copy(finishedAt = it.finishedAt ?: finishedAt) }
     }
+
+    override suspend fun getFinishedSessions(): List<WorkoutSessionEntity> =
+        sessions.values.filter { it.finishedAt != null }.sortedBy { it.startedAt }
+
+    override fun observeOpenSessions(): Flow<List<WorkoutSessionEntity>> =
+        flowOf(sessions.values.filter { it.finishedAt == null }.sortedByDescending { it.startedAt })
 
     override suspend fun getSession(sessionId: String): WorkoutSessionEntity? = sessions[sessionId]
 
     override suspend fun getSetLogsForSession(sessionId: String): List<SessionSetLogEntity> =
         setLogs.values.filter { it.sessionId == sessionId }.sortedBy { it.completedAt }
+
+    override suspend fun routineExists(routineId: Long): Boolean = true
 
     override suspend fun deleteSession(sessionId: String) {
         sessions.remove(sessionId)

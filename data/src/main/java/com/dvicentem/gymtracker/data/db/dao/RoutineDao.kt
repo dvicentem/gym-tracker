@@ -6,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Upsert
 import com.dvicentem.gymtracker.data.db.dto.RoutineExerciseDetail
 import com.dvicentem.gymtracker.data.db.dto.RoutineWithExercises
 import com.dvicentem.gymtracker.data.db.entity.RoutineEntity
@@ -35,7 +36,9 @@ interface RoutineDao {
     )
     fun observeExercisesForRoutine(routineId: Long): Flow<List<RoutineExerciseDetail>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // Not @Insert(REPLACE): its implicit delete would set workout_sessions.routineId to null, unlinking
+    // past sessions from the routine. Returns -1 when it updates an existing row.
+    @Upsert
     suspend fun upsertRoutine(routine: RoutineEntity): Long
 
     @Query("DELETE FROM routines WHERE id = :routineId")
@@ -49,7 +52,8 @@ interface RoutineDao {
 
     @Transaction
     suspend fun saveRoutineWithExercises(routine: RoutineEntity, exercises: List<RoutineExerciseEntity>): Long {
-        val routineId = upsertRoutine(routine)
+        val insertedId = upsertRoutine(routine)
+        val routineId = if (insertedId == -1L) routine.id else insertedId
         clearExercisesForRoutine(routineId)
         insertRoutineExercises(exercises.map { it.copy(routineId = routineId) })
         return routineId

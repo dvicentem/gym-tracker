@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -18,13 +20,14 @@ import com.dvicentem.gymtracker.wear.di.ViewModelFactory
 import com.dvicentem.gymtracker.wear.ui.components.AppChip
 
 @Composable
-fun WorkoutSummaryScreen(routineName: String, sessionId: String, onFinish: () -> Unit) {
+fun WorkoutSummaryScreen(sessionId: String, onFinish: () -> Unit) {
     val app = LocalContext.current.applicationContext as GymTrackerWearApplication
     val viewModel: WorkoutSummaryViewModel = viewModel(
         factory = ViewModelFactory {
-            WorkoutSummaryViewModel(sessionId, app.sessionRepository, app.sessionSyncSender)
+            WorkoutSummaryViewModel(sessionId, app.sessionRepository, app.finishedSessionSender)
         }
     )
+    val routineName by viewModel.routineName.collectAsState()
 
     ScalingLazyColumn(
         modifier = Modifier
@@ -49,7 +52,7 @@ fun WorkoutSummaryScreen(routineName: String, sessionId: String, onFinish: () ->
             )
         }
         item {
-            AppChip(text = "Finalizar", onClick = { viewModel.finishAndSend(onFinish) })
+            AppChip(text = "Finalizar", onClick = onFinish)
         }
     }
 }

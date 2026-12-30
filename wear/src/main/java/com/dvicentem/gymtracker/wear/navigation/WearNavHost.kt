@@ -13,16 +13,17 @@ import androidx.wear.compose.navigation.SwipeDismissableNavHost
 import androidx.wear.compose.navigation.composable
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import com.dvicentem.gymtracker.data.db.dto.RoutineWithExercises
+import com.dvicentem.gymtracker.data.repository.SessionWithSetLogs
 import com.dvicentem.gymtracker.wear.GymTrackerWearApplication
 import com.dvicentem.gymtracker.wear.ui.activeworkout.ActiveWorkoutScreen
 import com.dvicentem.gymtracker.wear.ui.routineselection.RoutineSelectionScreen
 import com.dvicentem.gymtracker.wear.ui.summary.WorkoutSummaryScreen
+import java.util.UUID
 
 private const val ROUTE_ROUTINE_SELECTION = "routineSelection"
 private const val ROUTE_ACTIVE_WORKOUT = "activeWorkout"
 private const val ROUTE_WORKOUT_SUMMARY = "workoutSummary"
 private const val ARG_ROUTINE_ID = "routineId"
-private const val ARG_ROUTINE_NAME = "routineName"
 private const val ARG_SESSION_ID = "sessionId"
 
 @Composable
@@ -33,46 +34,55 @@ fun WearNavHost() {
     SwipeDismissableNavHost(navController = navController, startDestination = ROUTE_ROUTINE_SELECTION) {
         composable(ROUTE_ROUTINE_SELECTION) {
             RoutineSelectionScreen(
+                // The session id is part of the route, so that if the system closes the app during the
+                // workout and restores this screen, it continues the same session.
                 onRoutineClick = { routineId ->
-                    navController.navigate("$ROUTE_ACTIVE_WORKOUT/$routineId")
+                    navController.navigate("$ROUTE_ACTIVE_WORKOUT/$routineId/${UUID.randomUUID()}")
+                },
+                onContinueWorkout = { routineId, sessionId ->
+                    navController.navigate("$ROUTE_ACTIVE_WORKOUT/$routineId/$sessionId")
                 }
             )
         }
-        composable("$ROUTE_ACTIVE_WORKOUT/{$ARG_ROUTINE_ID}") { backStackEntry ->
+        composable("$ROUTE_ACTIVE_WORKOUT/{$ARG_ROUTINE_ID}/{$ARG_SESSION_ID}") { backStackEntry ->
             val routineId = backStackEntry.arguments?.getString(ARG_ROUTINE_ID)?.toLongOrNull()
-            if (routineId == null) return@composable
+            val sessionId = backStackEntry.arguments?.getString(ARG_SESSION_ID)
+            if (routineId == null || sessionId == null) return@composable
 
-            val routine by produceState<RoutineWithExercises?>(initialValue = null, routineId) {
+            val workout by produceState<WorkoutToShow?>(initialValue = null, routineId, sessionId) {
+                val startedSession = app.sessionRepository.getSessionWithSetLogs(sessionId)
                 value = app.routineRepository.getRoutineWithExercisesOnce(routineId)
+                    ?.let { WorkoutToShow(it, startedSession) }
             }
-            val loadedRoutine = routine
+            val loadedWorkout = workout
 
-            if (loadedRoutine == null) {
+            if (loadedWorkout == null) {
                 LoadingMessage()
             } else {
                 ActiveWorkoutScreen(
-                    routine = loadedRoutine,
-                    onFinished = { sessionId ->
-                        navController.navigate(
-                            "$ROUTE_WORKOUT_SUMMARY/${loadedRoutine.routineName}/$sessionId"
-                        ) {
+                    routine = loadedWorkout.routine,
+                    sessionId = sessionId,
+                    startedSession = loadedWorkout.startedSession,
+                    onFinished = {
+                        // Only ids in routes: a name can be empty or contain "/", "?", "#"...
+                        navController.navigate("$ROUTE_WORKOUT_SUMMARY/$sessionId") {
                             popUpTo(ROUTE_ROUTINE_SELECTION)
                         }
                     }
                 )
             }
         }
-        composable("$ROUTE_WORKOUT_SUMMARY/{$ARG_ROUTINE_NAME}/{$ARG_SESSION_ID}") { backStackEntry ->
-            val routineName = backStackEntry.arguments?.getString(ARG_ROUTINE_NAME) ?: ""
+        composable("$ROUTE_WORKOUT_SUMMARY/{$ARG_SESSION_ID}") { backStackEntry ->
             val sessionId = backStackEntry.arguments?.getString(ARG_SESSION_ID) ?: ""
             WorkoutSummaryScreen(
-                routineName = routineName,
                 sessionId = sessionId,
                 onFinish = { navController.popBackStack(ROUTE_ROUTINE_SELECTION, inclusive = false) }
             )
         }
     }
 }
+
+private data class WorkoutToShow(val routine: RoutineWithExercises, val startedSession: SessionWithSetLogs?)
 
 @Composable
 private fun LoadingMessage() {

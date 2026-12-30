@@ -10,7 +10,8 @@ class SessionDetailGroupingTest {
         exerciseId: Long,
         exerciseName: String,
         setNumber: Int,
-        completedAt: Long
+        completedAt: Long,
+        exerciseIndex: Int? = null
     ) = SessionSetLogEntity(
         sessionId = "session-1",
         exerciseId = exerciseId,
@@ -18,7 +19,8 @@ class SessionDetailGroupingTest {
         setNumber = setNumber,
         actualWeightKg = 20.0,
         actualReps = 10,
-        completedAt = completedAt
+        completedAt = completedAt,
+        exerciseIndex = exerciseIndex
     )
 
     @Test
@@ -49,6 +51,20 @@ class SessionDetailGroupingTest {
         val result = groupSetLogsByExercise(setLogs)
 
         assertEquals(listOf(1, 2, 3), result.single().sets.map { it.setNumber })
+    }
+
+    @Test
+    fun `keeps repetitions of the same exercise apart`() {
+        val setLogs = listOf(
+            setLog(exerciseId = 1L, exerciseName = "Press banca", setNumber = 1, completedAt = 1L, exerciseIndex = 0),
+            setLog(exerciseId = 2L, exerciseName = "Sentadilla", setNumber = 1, completedAt = 2L, exerciseIndex = 1),
+            setLog(exerciseId = 1L, exerciseName = "Press banca", setNumber = 1, completedAt = 3L, exerciseIndex = 2)
+        )
+
+        val result = groupSetLogsByExercise(setLogs)
+
+        assertEquals(listOf(1L, 2L, 1L), result.map { it.exerciseId })
+        assertEquals(3, result.map { it.key }.toSet().size)
     }
 
     @Test

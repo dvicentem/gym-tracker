@@ -13,7 +13,8 @@ sync by the `sync` module.
 ## Build system
 
 Gradle multi-module Kotlin project (Kotlin 2.3.20, AGP 9.4.0, Compose BOM 2026.08.00), built with the
-version catalog at `gradle/libs.versions.toml`. No CI config exists yet.
+version catalog at `gradle/libs.versions.toml`. GitHub Actions (`.github/workflows/tests.yml`) runs the
+`data`, `app` and `wear` unit tests on every pull request and on every push to `main`.
 
 ### Common commands
 
@@ -27,15 +28,16 @@ version catalog at `gradle/libs.versions.toml`. No CI config exists yet.
 
 ./gradlew wrapper --gradle-version <version>   # regenerate the Gradle wrapper after touching AGP/Kotlin versions
 
-./gradlew :data:testDebugUnitTest :app:testDebugUnitTest :wear:testDebugUnitTest   # plain JUnit unit tests (no emulator/Robolectric)
+./gradlew :data:testDebugUnitTest :app:testDebugUnitTest :wear:testDebugUnitTest   # plain JUnit unit tests (no emulator needed)
 ```
 
-There is no lint configuration or CI in this repository yet — don't assume `./gradlew lint` does anything
+There is no lint configuration in this repository yet, and CI only runs the unit tests — don't assume `./gradlew lint` does anything
 meaningful. `data`, `app` and `wear` do have JUnit unit tests under `src/test/`, covering pure-Kotlin/JVM
 logic (deterministic set-log IDs and session-apply idempotency in `data`, numeric input sanitizing on the
-phone, `ActiveWorkoutViewModel`'s state machine on the watch via a `FakeSessionDao`) — no Robolectric or
-Compose UI testing infrastructure exists, so anything that touches actual Android framework classes or
-Compose rendering still isn't covered.
+phone, `ActiveWorkoutViewModel`'s state machine on the watch via a `FakeSessionDao`). `data` also has
+Robolectric tests that run the repositories against a real in-memory `GymDatabase` — use those, not a fake
+DAO, for anything that depends on foreign keys. `wear` has one Compose test, `WearNavHostTest`, that walks
+through whole workouts in the real navigation graph (also on Robolectric). The phone's screens aren't covered.
 
 ### Running and testing on emulators
 
@@ -103,13 +105,20 @@ type has exactly one writer, so there is no bidirectional conflict resolution to
   completed sets (actual weight/reps, not the target). `SessionRepository.startSession`/`recordSet` are
   called by the watch as the workout progresses; `SessionRepository.finishSession` reads back the full
   session for sending; `applySyncedSession` is what the phone calls on receipt.
+- Schema changes need a version bump, a migration and a case in `GymDatabaseMigrationTest`, which builds the
+  old database from the exported `data/schemas/`. The phone and the watch update separately, so new sync DTO
+  fields also need a default value.
 - `RoutineExerciseEntity` has a foreign key to `ExerciseEntity`. Because the watch has its own, initially
   empty `exercises` table, `RoutineSyncListenerService` (wear) must upsert every referenced exercise
   *before* upserting the routine, or the FK insert fails.
+- Use `@Upsert`, never `@Insert(onConflict = REPLACE)`, on tables that others reference: REPLACE deletes the
+  old row first, which fires `CASCADE`/`SET_NULL` on the rows pointing at it.
 - IDs: routines/exercises use Room's `autoGenerate` `Long` (phone-authored, then propagated verbatim to
   the watch). `WorkoutSessionEntity.id` is a client-generated `UUID` string (created independently on
   the watch with no coordinating writer). `SessionSetLogEntity.id` is instead a deterministic
-  `"$sessionId:$exerciseId:$setNumber"` key — re-applying the same set (a Data Layer redelivery, a
+  `"$sessionId:$exerciseIndex:$exerciseId:$setNumber"` key (`exerciseIndex` is the exercise's position in the
+  routine, since a routine can repeat an exercise; sets recorded before schema version 2 have no index and
+  keep the old three-part key) — re-applying the same set (a Data Layer redelivery, a
   future retry, or the user going back with `previousExercise()` to redo a set) replaces the row via
   Room's `OnConflictStrategy.REPLACE` instead of creating a duplicate. Don't switch it back to a random
   UUID default — that was a real bug (see Hito 6 in `TODO.md`).
@@ -135,6 +144,12 @@ that plain `DataItem` payloads handle fine.
 - `RoutineSyncSender` (used by `app`) and `SessionSyncSender` (used by `wear`) are the two "new data to
   push" senders, and the only pieces outside the listener services that touch `DataClient` directly.
   Every call is wrapped in `runCatching` — see the emulator note above for why.
+- `FinishedSessionSender` (`wear/.../sync/`) finishes a session and sends it when the summary opens, and on
+  every app start resends the finished sessions still in the watch's Room — the phone's ack deletes them, so
+  those are the unconfirmed ones. `SessionResultSyncDto.sentAtEpochMillis` makes each send's bytes different,
+  because the Data Layer doesn't notify a `DataItem` rewritten with identical content.
+  It also closes interrupted sessions: on a fresh start `tidyUpOpenSessions()` leaves at most one open session
+  with sets, which `RoutineSelectionScreen` offers to continue or finish before showing the routines.
 - Receivers are `WearableListenerService` subclasses declared per-app, not in `sync`:
   `wear/.../sync/RoutineSyncListenerService` (routines in), `wear/.../sync/SessionAckListenerService`
   (session acks in) and `app/.../sync/SessionResultListenerService` (session results in), each
@@ -157,7 +172,8 @@ and exposes repositories/senders as public `lateinit var`s; screens read them vi
 `LocalContext.current.applicationContext as GymTrackerApplication` and build ViewModels through a
 one-line `ViewModelFactory { ... }` (`di/ViewModelFactory.kt`, duplicated in both modules) that just
 wraps a lambda. Navigation is a single `NavHost`/`SwipeDismissableNavHost` per app
-(`AppNavHost.kt` / `WearNavHost.kt`) with routes built from string templates, not typed nav args.
+(`AppNavHost.kt` / `WearNavHost.kt`) with routes built from string templates, not typed nav args — put
+only ids in them, never user-entered text such as a routine name, which can be empty or contain `/`.
 
 Phone screens: `RoutineListScreen` → `RoutineEditorScreen` (+ `ExercisePickerSheet` bottom sheet) →
 saving pushes to the watch via `RoutineSyncSender`.
@@ -165,9 +181,12 @@ saving pushes to the watch via `RoutineSyncSender`.
 Watch screens: `RoutineSelectionScreen` (routines synced from the phone, read from local Room — no
 network calls, purely local DB) → `ActiveWorkoutScreen` (walks exercises/sets, adjustable weight/reps,
 persists every completed set to Room *immediately*, not just at the end, so progress survives a mid-
-workout restart) → `WorkoutSummaryScreen` (marks the session finished and sends it to the phone).
-`ActiveWorkoutViewModel` generates its own session UUID synchronously in the constructor (not from a
-suspend DB call) specifically so `completeSet()` can never race the session row's creation.
+workout restart) → `WorkoutSummaryScreen` (opening it marks the session finished and sends it to the phone; its
+button only leaves the screen).
+The session UUID is generated when navigating and travels in the `activeWorkout` route, so a screen restored
+after process death continues the same session (`resumePosition` works out where from its set logs).
+`ActiveWorkoutViewModel` queues its database writes so they run in order: the session row before its sets, and
+all the sets before the summary opens.
 
 Wear Compose screens use `ScalingLazyColumn`, not a plain `Column` — round watch faces clip content near
 the top/bottom of a plain `Column`, which is why `ActiveWorkoutScreen` is built the way it is.

@@ -104,7 +104,7 @@ private fun SessionDetailContent(
                 )
             }
         }
-        items(exercises, key = { it.exerciseId }) { exercise ->
+        items(exercises, key = { it.key }) { exercise ->
             ExerciseCard(exercise)
         }
     }
