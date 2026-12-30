@@ -6,10 +6,11 @@ import com.dvicentem.gymtracker.data.db.entity.WorkoutSessionEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
+/** Indexes set logs by id, imitating Room's OnConflictStrategy.REPLACE. */
 class FakeSessionDao : SessionDao {
 
     private val sessions = mutableMapOf<String, WorkoutSessionEntity>()
-    private val setLogs = mutableListOf<SessionSetLogEntity>()
+    private val setLogs = mutableMapOf<String, SessionSetLogEntity>()
 
     override fun observeAll(): Flow<List<WorkoutSessionEntity>> = flowOf(sessions.values.toList())
 
@@ -18,11 +19,11 @@ class FakeSessionDao : SessionDao {
     }
 
     override suspend fun upsertSetLog(setLog: SessionSetLogEntity) {
-        setLogs.add(setLog)
+        setLogs[setLog.id] = setLog
     }
 
     override suspend fun upsertSetLogs(setLogs: List<SessionSetLogEntity>) {
-        this.setLogs.addAll(setLogs)
+        setLogs.forEach { this.setLogs[it.id] = it }
     }
 
     override suspend fun markFinished(sessionId: String, finishedAt: Long) {
@@ -32,12 +33,12 @@ class FakeSessionDao : SessionDao {
     override suspend fun getSession(sessionId: String): WorkoutSessionEntity? = sessions[sessionId]
 
     override suspend fun getSetLogsForSession(sessionId: String): List<SessionSetLogEntity> =
-        setLogs.filter { it.sessionId == sessionId }.sortedBy { it.completedAt }
+        setLogs.values.filter { it.sessionId == sessionId }.sortedBy { it.completedAt }
 
     override suspend fun routineExists(routineId: Long): Boolean = true
 
     override suspend fun deleteSession(sessionId: String) {
         sessions.remove(sessionId)
-        setLogs.removeAll { it.sessionId == sessionId }
+        setLogs.values.removeAll { it.sessionId == sessionId }
     }
 }

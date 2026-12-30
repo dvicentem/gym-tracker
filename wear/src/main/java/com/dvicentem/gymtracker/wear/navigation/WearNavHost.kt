@@ -22,7 +22,6 @@ private const val ROUTE_ROUTINE_SELECTION = "routineSelection"
 private const val ROUTE_ACTIVE_WORKOUT = "activeWorkout"
 private const val ROUTE_WORKOUT_SUMMARY = "workoutSummary"
 private const val ARG_ROUTINE_ID = "routineId"
-private const val ARG_ROUTINE_NAME = "routineName"
 private const val ARG_SESSION_ID = "sessionId"
 
 @Composable
@@ -53,20 +52,17 @@ fun WearNavHost() {
                 ActiveWorkoutScreen(
                     routine = loadedRoutine,
                     onFinished = { sessionId ->
-                        navController.navigate(
-                            "$ROUTE_WORKOUT_SUMMARY/${loadedRoutine.routineName}/$sessionId"
-                        ) {
+                        // Only ids in routes: a name can be empty or contain "/", "?", "#"...
+                        navController.navigate("$ROUTE_WORKOUT_SUMMARY/$sessionId") {
                             popUpTo(ROUTE_ROUTINE_SELECTION)
                         }
                     }
                 )
             }
         }
-        composable("$ROUTE_WORKOUT_SUMMARY/{$ARG_ROUTINE_NAME}/{$ARG_SESSION_ID}") { backStackEntry ->
-            val routineName = backStackEntry.arguments?.getString(ARG_ROUTINE_NAME) ?: ""
+        composable("$ROUTE_WORKOUT_SUMMARY/{$ARG_SESSION_ID}") { backStackEntry ->
             val sessionId = backStackEntry.arguments?.getString(ARG_SESSION_ID) ?: ""
             WorkoutSummaryScreen(
-                routineName = routineName,
                 sessionId = sessionId,
                 onFinish = { navController.popBackStack(ROUTE_ROUTINE_SELECTION, inclusive = false) }
             )

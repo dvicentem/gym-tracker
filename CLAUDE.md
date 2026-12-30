@@ -36,8 +36,8 @@ meaningful. `data`, `app` and `wear` do have JUnit unit tests under `src/test/`,
 logic (deterministic set-log IDs and session-apply idempotency in `data`, numeric input sanitizing on the
 phone, `ActiveWorkoutViewModel`'s state machine on the watch via a `FakeSessionDao`). `data` also has
 Robolectric tests that run the repositories against a real in-memory `GymDatabase` — use those, not a fake
-DAO, for anything that depends on foreign keys. There is no Compose UI testing infrastructure, so Compose
-rendering still isn't covered.
+DAO, for anything that depends on foreign keys. `wear` has one Compose test, `WearNavHostTest`, that walks
+through whole workouts in the real navigation graph (also on Robolectric). The phone's screens aren't covered.
 
 ### Running and testing on emulators
 
@@ -105,6 +105,9 @@ type has exactly one writer, so there is no bidirectional conflict resolution to
   completed sets (actual weight/reps, not the target). `SessionRepository.startSession`/`recordSet` are
   called by the watch as the workout progresses; `SessionRepository.finishSession` reads back the full
   session for sending; `applySyncedSession` is what the phone calls on receipt.
+- Schema changes need a version bump, a migration and a case in `GymDatabaseMigrationTest`, which builds the
+  old database from the exported `data/schemas/`. The phone and the watch update separately, so new sync DTO
+  fields also need a default value.
 - `RoutineExerciseEntity` has a foreign key to `ExerciseEntity`. Because the watch has its own, initially
   empty `exercises` table, `RoutineSyncListenerService` (wear) must upsert every referenced exercise
   *before* upserting the routine, or the FK insert fails.
@@ -113,7 +116,9 @@ type has exactly one writer, so there is no bidirectional conflict resolution to
 - IDs: routines/exercises use Room's `autoGenerate` `Long` (phone-authored, then propagated verbatim to
   the watch). `WorkoutSessionEntity.id` is a client-generated `UUID` string (created independently on
   the watch with no coordinating writer). `SessionSetLogEntity.id` is instead a deterministic
-  `"$sessionId:$exerciseId:$setNumber"` key — re-applying the same set (a Data Layer redelivery, a
+  `"$sessionId:$exerciseIndex:$exerciseId:$setNumber"` key (`exerciseIndex` is the exercise's position in the
+  routine, since a routine can repeat an exercise; sets recorded before schema version 2 have no index and
+  keep the old three-part key) — re-applying the same set (a Data Layer redelivery, a
   future retry, or the user going back with `previousExercise()` to redo a set) replaces the row via
   Room's `OnConflictStrategy.REPLACE` instead of creating a duplicate. Don't switch it back to a random
   UUID default — that was a real bug (see Hito 6 in `TODO.md`).
@@ -161,7 +166,8 @@ and exposes repositories/senders as public `lateinit var`s; screens read them vi
 `LocalContext.current.applicationContext as GymTrackerApplication` and build ViewModels through a
 one-line `ViewModelFactory { ... }` (`di/ViewModelFactory.kt`, duplicated in both modules) that just
 wraps a lambda. Navigation is a single `NavHost`/`SwipeDismissableNavHost` per app
-(`AppNavHost.kt` / `WearNavHost.kt`) with routes built from string templates, not typed nav args.
+(`AppNavHost.kt` / `WearNavHost.kt`) with routes built from string templates, not typed nav args — put
+only ids in them, never user-entered text such as a routine name, which can be empty or contain `/`.
 
 Phone screens: `RoutineListScreen` → `RoutineEditorScreen` (+ `ExercisePickerSheet` bottom sheet) →
 saving pushes to the watch via `RoutineSyncSender`.

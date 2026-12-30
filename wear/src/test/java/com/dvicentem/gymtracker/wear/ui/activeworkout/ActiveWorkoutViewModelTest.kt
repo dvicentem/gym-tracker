@@ -6,6 +6,7 @@ import com.dvicentem.gymtracker.data.repository.SessionRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -114,6 +115,41 @@ class ActiveWorkoutViewModelTest {
         val state = viewModel.uiState.value
         assertEquals(1, state.exerciseIndex)
         assertTrue(state.isFinished)
+    }
+
+    @Test
+    fun `an exercise repeated in the routine keeps the sets of each repetition`() = runTest(testDispatcher) {
+        val squat = singleExerciseRoutine(targetWeightKg = 100.0).exercises.single()
+        val repeated = RoutineWithExercises(
+            routineId = 1L,
+            routineName = "Squats twice",
+            exercises = listOf(squat, squat.copy(routineExerciseId = 2L, orderIndex = 1, targetWeightKg = 60.0))
+        )
+        val repository = SessionRepository(FakeSessionDao())
+        val viewModel = ActiveWorkoutViewModel(repeated, repository)
+
+        viewModel.completeSet()
+        viewModel.completeSet()
+        advanceUntilIdle()
+
+        val setLogs = repository.getSessionWithSetLogs(viewModel.sessionId)!!.setLogs
+        assertEquals(listOf(100.0, 60.0), setLogs.map { it.actualWeightKg })
+    }
+
+    @Test
+    fun `redoing a set after going back replaces it`() = runTest(testDispatcher) {
+        val repository = SessionRepository(FakeSessionDao())
+        val viewModel = ActiveWorkoutViewModel(routine, repository)
+
+        viewModel.completeSet()
+        viewModel.skipExercise()
+        viewModel.previousExercise()
+        viewModel.adjustReps(-2)
+        viewModel.completeSet()
+        advanceUntilIdle()
+
+        val setLogs = repository.getSessionWithSetLogs(viewModel.sessionId)!!.setLogs
+        assertEquals(listOf(8), setLogs.map { it.actualReps })
     }
 
     @Test

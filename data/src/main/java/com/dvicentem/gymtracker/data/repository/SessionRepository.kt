@@ -37,7 +37,8 @@ class SessionRepository(private val sessionDao: SessionDao) {
         exerciseNameSnapshot: String,
         setNumber: Int,
         actualWeightKg: Double,
-        actualReps: Int
+        actualReps: Int,
+        exerciseIndex: Int? = null
     ) {
         sessionDao.upsertSetLog(
             SessionSetLogEntity(
@@ -47,7 +48,8 @@ class SessionRepository(private val sessionDao: SessionDao) {
                 setNumber = setNumber,
                 actualWeightKg = actualWeightKg,
                 actualReps = actualReps,
-                completedAt = System.currentTimeMillis()
+                completedAt = System.currentTimeMillis(),
+                exerciseIndex = exerciseIndex
             )
         )
     }
