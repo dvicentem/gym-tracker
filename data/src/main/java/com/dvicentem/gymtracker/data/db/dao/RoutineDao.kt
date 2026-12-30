@@ -9,6 +9,7 @@ import androidx.room.Transaction
 import androidx.room.Upsert
 import com.dvicentem.gymtracker.data.db.dto.RoutineExerciseDetail
 import com.dvicentem.gymtracker.data.db.dto.RoutineWithExercises
+import com.dvicentem.gymtracker.data.db.entity.ExerciseEntity
 import com.dvicentem.gymtracker.data.db.entity.RoutineEntity
 import com.dvicentem.gymtracker.data.db.entity.RoutineExerciseEntity
 import kotlinx.coroutines.flow.Flow
@@ -59,9 +60,41 @@ interface RoutineDao {
         return routineId
     }
 
+    @Query("SELECT * FROM exercises ORDER BY id ASC")
+    suspend fun getExercises(): List<ExerciseEntity>
+
+    @Insert
+    suspend fun insertExercise(exercise: ExerciseEntity): Long
+
+    /**
+     * Saves new routines whose exercises are known only by name, all of them or none. An exercise is
+     * reused when [exerciseKey] gives the same key for its name, and created otherwise. In each
+     * [ImportedRoutineRows], exercises go in order and their ids are ignored.
+     */
+    @Transaction
+    suspend fun importRoutines(routines: List<ImportedRoutineRows>, exerciseKey: (String) -> String): List<Long> {
+        val exerciseIds = mutableMapOf<String, Long>()
+        getExercises().forEach { exerciseIds.getOrPut(exerciseKey(it.name)) { it.id } }
+        return routines.map { (routine, exercises) ->
+            val rows = exercises.map { (name, row) ->
+                val key = exerciseKey(name)
+                val exerciseId = exerciseIds[key]
+                    ?: insertExercise(ExerciseEntity(name = name)).also { exerciseIds[key] = it }
+                row.copy(exerciseId = exerciseId)
+            }
+            saveRoutineWithExercises(routine, rows)
+        }
+    }
+
     suspend fun getRoutineWithExercisesOnce(routineId: Long): RoutineWithExercises? {
         val routine = getRoutine(routineId) ?: return null
         val exercises = observeExercisesForRoutine(routineId).first()
         return RoutineWithExercises(routine.id, routine.name, exercises)
     }
 }
+
+/** A routine to import and, in order, the name of each exercise with its target values. */
+data class ImportedRoutineRows(
+    val routine: RoutineEntity,
+    val exercises: List<Pair<String, RoutineExerciseEntity>>
+)
