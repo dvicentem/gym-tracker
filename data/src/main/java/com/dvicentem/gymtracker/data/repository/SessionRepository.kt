@@ -59,10 +59,8 @@ class SessionRepository(private val sessionDao: SessionDao) {
         return SessionWithSetLogs(session, setLogs)
     }
 
-    suspend fun applySyncedSession(session: WorkoutSessionEntity, setLogs: List<SessionSetLogEntity>) {
-        sessionDao.upsertSession(session)
-        sessionDao.upsertSetLogs(setLogs)
-    }
+    suspend fun applySyncedSession(session: WorkoutSessionEntity, setLogs: List<SessionSetLogEntity>) =
+        sessionDao.applySyncedSession(session, setLogs)
 
     suspend fun getSessionWithSetLogs(sessionId: String): SessionWithSetLogs? {
         val session = sessionDao.getSession(sessionId) ?: return null

@@ -4,6 +4,8 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Upsert
 import com.dvicentem.gymtracker.data.db.entity.SessionSetLogEntity
 import com.dvicentem.gymtracker.data.db.entity.WorkoutSessionEntity
 import kotlinx.coroutines.flow.Flow
@@ -14,7 +16,7 @@ interface SessionDao {
     @Query("SELECT * FROM workout_sessions ORDER BY startedAt DESC")
     fun observeAll(): Flow<List<WorkoutSessionEntity>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertSession(session: WorkoutSessionEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -34,4 +36,19 @@ interface SessionDao {
 
     @Query("DELETE FROM workout_sessions WHERE id = :sessionId")
     suspend fun deleteSession(sessionId: String)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM routines WHERE id = :routineId)")
+    suspend fun routineExists(routineId: Long): Boolean
+
+    /**
+     * Saves a session received from the watch. Its routine may have been deleted on the phone in the
+     * meantime; the foreign key would then reject the whole session, so it's saved without the link
+     * (it keeps the routine's name snapshot), just like SET_NULL does for sessions already saved.
+     */
+    @Transaction
+    suspend fun applySyncedSession(session: WorkoutSessionEntity, setLogs: List<SessionSetLogEntity>) {
+        val routineId = session.routineId?.takeIf { routineExists(it) }
+        upsertSession(session.copy(routineId = routineId))
+        upsertSetLogs(setLogs)
+    }
 }
