@@ -29,8 +29,11 @@ private class ReplacingFakeSessionDao : SessionDao {
     }
 
     override suspend fun markFinished(sessionId: String, finishedAt: Long) {
-        sessions[sessionId]?.let { sessions[sessionId] = it.copy(finishedAt = finishedAt) }
+        sessions[sessionId]?.let { sessions[sessionId] = it.copy(finishedAt = it.finishedAt ?: finishedAt) }
     }
+
+    override suspend fun getFinishedSessions(): List<WorkoutSessionEntity> =
+        sessions.values.filter { it.finishedAt != null }.sortedBy { it.startedAt }
 
     override suspend fun getSession(sessionId: String): WorkoutSessionEntity? = sessions[sessionId]
 

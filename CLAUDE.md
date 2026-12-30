@@ -144,6 +144,10 @@ that plain `DataItem` payloads handle fine.
 - `RoutineSyncSender` (used by `app`) and `SessionSyncSender` (used by `wear`) are the two "new data to
   push" senders, and the only pieces outside the listener services that touch `DataClient` directly.
   Every call is wrapped in `runCatching` — see the emulator note above for why.
+- `FinishedSessionSender` (`wear/.../sync/`) finishes a session and sends it when the summary opens, and on
+  every app start resends the finished sessions still in the watch's Room — the phone's ack deletes them, so
+  those are the unconfirmed ones. `SessionResultSyncDto.sentAtEpochMillis` makes each send's bytes different,
+  because the Data Layer doesn't notify a `DataItem` rewritten with identical content.
 - Receivers are `WearableListenerService` subclasses declared per-app, not in `sync`:
   `wear/.../sync/RoutineSyncListenerService` (routines in), `wear/.../sync/SessionAckListenerService`
   (session acks in) and `app/.../sync/SessionResultListenerService` (session results in), each
@@ -175,9 +179,11 @@ saving pushes to the watch via `RoutineSyncSender`.
 Watch screens: `RoutineSelectionScreen` (routines synced from the phone, read from local Room — no
 network calls, purely local DB) → `ActiveWorkoutScreen` (walks exercises/sets, adjustable weight/reps,
 persists every completed set to Room *immediately*, not just at the end, so progress survives a mid-
-workout restart) → `WorkoutSummaryScreen` (marks the session finished and sends it to the phone).
+workout restart) → `WorkoutSummaryScreen` (opening it marks the session finished and sends it to the phone; its
+button only leaves the screen).
 `ActiveWorkoutViewModel` generates its own session UUID synchronously in the constructor (not from a
-suspend DB call) specifically so `completeSet()` can never race the session row's creation.
+suspend DB call), and queues its database writes so they run in order: the session row before its sets, and
+all the sets before the summary opens.
 
 Wear Compose screens use `ScalingLazyColumn`, not a plain `Column` — round watch faces clip content near
 the top/bottom of a plain `Column`, which is why `ActiveWorkoutScreen` is built the way it is.

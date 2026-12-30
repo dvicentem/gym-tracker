@@ -54,6 +54,7 @@ class SessionRepository(private val sessionDao: SessionDao) {
         )
     }
 
+    /** Finishing a session again keeps its original finish time. */
     suspend fun finishSession(sessionId: String): SessionWithSetLogs? {
         sessionDao.markFinished(sessionId, System.currentTimeMillis())
         val session = sessionDao.getSession(sessionId) ?: return null
@@ -69,6 +70,11 @@ class SessionRepository(private val sessionDao: SessionDao) {
         val setLogs = sessionDao.getSetLogsForSession(sessionId)
         return SessionWithSetLogs(session, setLogs)
     }
+
+    suspend fun getFinishedSessions(): List<SessionWithSetLogs> =
+        sessionDao.getFinishedSessions().map {
+            SessionWithSetLogs(it, sessionDao.getSetLogsForSession(it.id))
+        }
 
     suspend fun deleteSession(sessionId: String) = sessionDao.deleteSession(sessionId)
 }

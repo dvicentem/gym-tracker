@@ -6,6 +6,7 @@ import com.dvicentem.gymtracker.data.repository.ExerciseRepository
 import com.dvicentem.gymtracker.data.repository.RoutineRepository
 import com.dvicentem.gymtracker.data.repository.SessionRepository
 import com.dvicentem.gymtracker.sync.SessionSyncSender
+import com.dvicentem.gymtracker.wear.sync.FinishedSessionSender
 
 class GymTrackerWearApplication : Application() {
 
@@ -18,7 +19,7 @@ class GymTrackerWearApplication : Application() {
     lateinit var sessionRepository: SessionRepository
         private set
 
-    lateinit var sessionSyncSender: SessionSyncSender
+    lateinit var finishedSessionSender: FinishedSessionSender
         private set
 
     override fun onCreate() {
@@ -27,6 +28,6 @@ class GymTrackerWearApplication : Application() {
         routineRepository = RoutineRepository(database.routineDao())
         exerciseRepository = ExerciseRepository(database.exerciseDao())
         sessionRepository = SessionRepository(database.sessionDao())
-        sessionSyncSender = SessionSyncSender(this)
+        finishedSessionSender = FinishedSessionSender(sessionRepository, SessionSyncSender(this)::sendSessionResult)
     }
 }

@@ -69,6 +69,15 @@ class SyncedSessionTest {
     }
 
     @Test
+    fun `finishing a session twice keeps its first finish time`() = runBlocking {
+        sessions.applySyncedSession(session(routineId = null), setLogs) // Finished at 100.
+
+        sessions.finishSession("session-1")
+
+        assertEquals(listOf(100L), sessions.getFinishedSessions().map { it.session.finishedAt })
+    }
+
+    @Test
     fun `receiving the same session twice keeps one copy of each set`() = runBlocking {
         val routineId = routines.saveRoutine(routineId = null, name = "Legs", exercises = emptyList())
 

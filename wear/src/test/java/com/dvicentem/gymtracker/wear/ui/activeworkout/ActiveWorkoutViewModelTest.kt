@@ -111,6 +111,8 @@ class ActiveWorkoutViewModelTest {
         viewModel.completeSet()
         viewModel.completeSet()
         viewModel.completeSet()
+        assertFalse(viewModel.uiState.value.isFinished) // The last set isn't saved yet.
+        advanceUntilIdle()
 
         val state = viewModel.uiState.value
         assertEquals(1, state.exerciseIndex)

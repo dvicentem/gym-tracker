@@ -4,10 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dvicentem.gymtracker.data.db.dto.RoutineWithExercises
 import com.dvicentem.gymtracker.data.repository.SessionRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 
 data class ActiveWorkoutUiState(
@@ -36,8 +39,11 @@ class ActiveWorkoutViewModel(
     private val _uiState = MutableStateFlow(buildState())
     val uiState: StateFlow<ActiveWorkoutUiState> = _uiState.asStateFlow()
 
+    private var lastWrite: Job? = null
+    private var isFinishing = false
+
     init {
-        viewModelScope.launch {
+        write {
             sessionRepository.startSession(
                 sessionId = sessionId,
                 routineId = routine.routineId,
@@ -48,13 +54,14 @@ class ActiveWorkoutViewModel(
     }
 
     fun completeSet() {
+        if (isFinishing) return
         val exercise = routine.exercises[exerciseIndex]
         val completedExerciseIndex = exerciseIndex
         val completedSetNumber = setIndex + 1
         val completedWeightKg = weightKg
         val completedReps = reps
 
-        viewModelScope.launch {
+        write {
             sessionRepository.recordSet(
                 sessionId = sessionId,
                 exerciseId = exercise.exerciseId,
@@ -75,11 +82,12 @@ class ActiveWorkoutViewModel(
     }
 
     fun skipExercise() {
+        if (isFinishing) return
         advanceToNextExercise()
     }
 
     fun previousExercise() {
-        if (exerciseIndex > 0) {
+        if (exerciseIndex > 0 && !isFinishing) {
             exerciseIndex--
             resetSetAndTargetsForCurrentExercise()
             _uiState.value = buildState()
@@ -102,7 +110,27 @@ class ActiveWorkoutViewModel(
             resetSetAndTargetsForCurrentExercise()
             _uiState.value = buildState()
         } else {
+            finish()
+        }
+    }
+
+    /** The summary sends whatever sets are saved, so it must not open until all of them are. */
+    private fun finish() {
+        isFinishing = true
+        viewModelScope.launch {
+            lastWrite?.join()
             _uiState.value = buildState(finished = true)
+        }
+    }
+
+    /** Runs database writes one by one, in order, and completes them even if the screen is closed. */
+    private fun write(block: suspend () -> Unit) {
+        val previousWrite = lastWrite
+        lastWrite = viewModelScope.launch {
+            withContext(NonCancellable) {
+                previousWrite?.join()
+                block()
+            }
         }
     }
 

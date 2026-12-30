@@ -21,5 +21,8 @@ data class SessionResultSyncDto(
     val routineName: String,
     val startedAtEpochMillis: Long,
     val finishedAtEpochMillis: Long,
-    val setLogs: List<SetLogSyncDto>
+    val setLogs: List<SetLogSyncDto>,
+    // Makes every send different: the Data Layer doesn't notify a DataItem written again with the same
+    // bytes, so a retry of a session that the phone received but couldn't save would go unnoticed.
+    val sentAtEpochMillis: Long = 0
 )

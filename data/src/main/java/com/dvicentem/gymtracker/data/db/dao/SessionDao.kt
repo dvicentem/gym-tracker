@@ -25,11 +25,14 @@ interface SessionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSetLogs(setLogs: List<SessionSetLogEntity>)
 
-    @Query("UPDATE workout_sessions SET finishedAt = :finishedAt WHERE id = :sessionId")
+    @Query("UPDATE workout_sessions SET finishedAt = :finishedAt WHERE id = :sessionId AND finishedAt IS NULL")
     suspend fun markFinished(sessionId: String, finishedAt: Long)
 
     @Query("SELECT * FROM workout_sessions WHERE id = :sessionId")
     suspend fun getSession(sessionId: String): WorkoutSessionEntity?
+
+    @Query("SELECT * FROM workout_sessions WHERE finishedAt IS NOT NULL ORDER BY startedAt ASC")
+    suspend fun getFinishedSessions(): List<WorkoutSessionEntity>
 
     @Query("SELECT * FROM session_set_logs WHERE sessionId = :sessionId ORDER BY completedAt ASC")
     suspend fun getSetLogsForSession(sessionId: String): List<SessionSetLogEntity>

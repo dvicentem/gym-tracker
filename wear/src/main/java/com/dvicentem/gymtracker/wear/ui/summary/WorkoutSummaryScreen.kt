@@ -24,7 +24,7 @@ fun WorkoutSummaryScreen(sessionId: String, onFinish: () -> Unit) {
     val app = LocalContext.current.applicationContext as GymTrackerWearApplication
     val viewModel: WorkoutSummaryViewModel = viewModel(
         factory = ViewModelFactory {
-            WorkoutSummaryViewModel(sessionId, app.sessionRepository, app.sessionSyncSender)
+            WorkoutSummaryViewModel(sessionId, app.sessionRepository, app.finishedSessionSender)
         }
     )
     val routineName by viewModel.routineName.collectAsState()
@@ -52,7 +52,7 @@ fun WorkoutSummaryScreen(sessionId: String, onFinish: () -> Unit) {
             )
         }
         item {
-            AppChip(text = "Finalizar", onClick = { viewModel.finishAndSend(onFinish) })
+            AppChip(text = "Finalizar", onClick = onFinish)
         }
     }
 }
