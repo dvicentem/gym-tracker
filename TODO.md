@@ -129,9 +129,9 @@ Probado en el teléfono y en el Samsung Watch 7 el 30 de diciembre de 2026.
 - [ ] Entrada por corona rotatoria en el reloj — API de Wear Compose acotada, mejora de UX de entrada
 - [ ] Soporte para sensores de frecuencia cardíaca durante el entreno en el reloj — API de hardware nueva, permisos runtime, posible esquema Room y DTO de sync nuevos
 
-### Hito 11 — Importar rutinas desde un archivo (en curso)
+### Hito 11 — Importar rutinas desde un archivo (falta probarlo en el teléfono y el Watch 7)
 
 - [x] Lector de JSON y CSV (`RoutineImportSchema.kt`): reconoce nombres de campo en español e inglés, convierte libras a kilos y avisa de los ejercicios que descarta. Cubierto por `RoutineImportSchemaTest`
 - [x] Subir el límite de peso de 99,9 a 999,9 kg en el editor y en el lector
 - [x] Guardar las rutinas importadas, reutilizando los ejercicios que ya existen aunque cambien las mayúsculas, los acentos o los espacios, y enviarlas al reloj (`RoutineImporter`). Se guardan todas o ninguna, siempre como rutinas nuevas. Cubierto por `RoutineRepositoryTest` y `RoutineImporterTest`, sobre una base de datos real con Robolectric
-- [ ] Pantalla de importación: elegir el archivo, ver qué se importa y qué se descarta, y confirmar
+- [x] Pantalla de importación (`RoutineImportScreen`), desde «Importar» en «Mis rutinas»: elegir el archivo, ver qué se importa, qué se descarta y qué nombres ya existen, y confirmar. Lee CSV en UTF-8 y en la codificación de Excel. Cubierto por `RoutineImportScreenTest`, que recorre la importación en la navegación real
