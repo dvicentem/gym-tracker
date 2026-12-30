@@ -28,15 +28,16 @@ version catalog at `gradle/libs.versions.toml`. GitHub Actions (`.github/workflo
 
 ./gradlew wrapper --gradle-version <version>   # regenerate the Gradle wrapper after touching AGP/Kotlin versions
 
-./gradlew :data:testDebugUnitTest :app:testDebugUnitTest :wear:testDebugUnitTest   # plain JUnit unit tests (no emulator/Robolectric)
+./gradlew :data:testDebugUnitTest :app:testDebugUnitTest :wear:testDebugUnitTest   # plain JUnit unit tests (no emulator needed)
 ```
 
 There is no lint configuration in this repository yet, and CI only runs the unit tests — don't assume `./gradlew lint` does anything
 meaningful. `data`, `app` and `wear` do have JUnit unit tests under `src/test/`, covering pure-Kotlin/JVM
 logic (deterministic set-log IDs and session-apply idempotency in `data`, numeric input sanitizing on the
-phone, `ActiveWorkoutViewModel`'s state machine on the watch via a `FakeSessionDao`) — no Robolectric or
-Compose UI testing infrastructure exists, so anything that touches actual Android framework classes or
-Compose rendering still isn't covered.
+phone, `ActiveWorkoutViewModel`'s state machine on the watch via a `FakeSessionDao`). `data` also has
+Robolectric tests that run the repositories against a real in-memory `GymDatabase` — use those, not a fake
+DAO, for anything that depends on foreign keys. There is no Compose UI testing infrastructure, so Compose
+rendering still isn't covered.
 
 ### Running and testing on emulators
 
@@ -107,6 +108,8 @@ type has exactly one writer, so there is no bidirectional conflict resolution to
 - `RoutineExerciseEntity` has a foreign key to `ExerciseEntity`. Because the watch has its own, initially
   empty `exercises` table, `RoutineSyncListenerService` (wear) must upsert every referenced exercise
   *before* upserting the routine, or the FK insert fails.
+- Use `@Upsert`, never `@Insert(onConflict = REPLACE)`, on tables that others reference: REPLACE deletes the
+  old row first, which fires `CASCADE`/`SET_NULL` on the rows pointing at it.
 - IDs: routines/exercises use Room's `autoGenerate` `Long` (phone-authored, then propagated verbatim to
   the watch). `WorkoutSessionEntity.id` is a client-generated `UUID` string (created independently on
   the watch with no coordinating writer). `SessionSetLogEntity.id` is instead a deterministic

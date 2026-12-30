@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 import com.dvicentem.gymtracker.data.db.entity.ExerciseEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -19,6 +20,8 @@ interface ExerciseDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(exercise: ExerciseEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // Not @Insert(REPLACE): SQLite implements REPLACE as delete + insert, and the delete cascades to
+    // routine_exercises, removing the exercise from every other routine that uses it.
+    @Upsert
     suspend fun upsert(exercise: ExerciseEntity)
 }

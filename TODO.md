@@ -115,3 +115,10 @@ cada push a `main`; si algo falla, los informes quedan adjuntos a la ejecución.
 - [x] Crear el remoto en GitHub y añadirlo como `origin`
 - [x] Crear la rama `main` y hacer el primer push
 - [x] Ejecutar los tests en cada pull request con GitHub Actions
+
+## Hito 10 — No perder ningún entreno (en curso)
+
+- [x] Sincronizar una rutina ya no quita sus ejercicios de las demás rutinas del reloj, y volver a guardar una rutina ya no desvincula sus sesiones anteriores: `@Upsert` en vez de `REPLACE`, que en SQLite borra la fila y dispara las acciones de las claves foráneas. Cubierto por `RoutineRepositoryTest`, sobre una base de datos real con Robolectric
+- [ ] Guardar en el teléfono un entreno cuya rutina ya se ha borrado
+- [ ] Nombre de rutina con «/» o vacío: rompe la navegación al resumen en el reloj
+- [ ] Un ejercicio repetido en una rutina sobrescribe sus series
