@@ -9,10 +9,12 @@ import androidx.navigation.navArgument
 import com.dvicentem.gymtracker.app.ui.editor.RoutineEditorScreen
 import com.dvicentem.gymtracker.app.ui.history.SessionDetailScreen
 import com.dvicentem.gymtracker.app.ui.history.SessionHistoryScreen
+import com.dvicentem.gymtracker.app.ui.routineimport.RoutineImportScreen
 import com.dvicentem.gymtracker.app.ui.routinelist.RoutineListScreen
 
 private const val ROUTE_ROUTINE_LIST = "routineList"
 private const val ROUTE_ROUTINE_EDITOR = "routineEditor"
+private const val ROUTE_ROUTINE_IMPORT = "routineImport"
 private const val ROUTE_SESSION_HISTORY = "sessionHistory"
 private const val ROUTE_SESSION_DETAIL = "sessionDetail"
 private const val ARG_ROUTINE_ID = "routineId"
@@ -28,7 +30,14 @@ fun AppNavHost() {
             RoutineListScreen(
                 onRoutineClick = { id -> navController.navigate("$ROUTE_ROUTINE_EDITOR/$id") },
                 onCreateRoutine = { navController.navigate("$ROUTE_ROUTINE_EDITOR/$NO_ROUTINE_ID") },
+                onImport = { navController.navigate(ROUTE_ROUTINE_IMPORT) },
                 onOpenHistory = { navController.navigate(ROUTE_SESSION_HISTORY) }
+            )
+        }
+        composable(ROUTE_ROUTINE_IMPORT) {
+            RoutineImportScreen(
+                onImported = { navController.popBackStack() },
+                onBack = { navController.popBackStack() }
             )
         }
         composable(ROUTE_SESSION_HISTORY) {

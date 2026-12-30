@@ -22,6 +22,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -40,6 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 fun RoutineListScreen(
     onRoutineClick: (Long) -> Unit,
     onCreateRoutine: () -> Unit,
+    onImport: () -> Unit,
     onOpenHistory: () -> Unit
 ) {
     val app = LocalContext.current.applicationContext as GymTrackerApplication
@@ -53,6 +55,7 @@ fun RoutineListScreen(
             TopAppBar(
                 title = { Text("Mis rutinas") },
                 actions = {
+                    TextButton(onClick = onImport) { Text("Importar") }
                     IconButton(onClick = onOpenHistory) {
                         Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Historial de entrenos")
                     }
@@ -96,7 +99,7 @@ private fun EmptyState(padding: PaddingValues) {
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = "Todavía no tienes rutinas.\nPulsa + para crear la primera.",
+            text = "Todavía no tienes rutinas.\nPulsa + para crear la primera o «Importar» para traerlas de un archivo.",
             style = MaterialTheme.typography.bodyLarge
         )
     }

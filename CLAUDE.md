@@ -37,7 +37,8 @@ logic (deterministic set-log IDs and session-apply idempotency in `data`, numeri
 phone, `ActiveWorkoutViewModel`'s state machine on the watch via a `FakeSessionDao`). `data` also has
 Robolectric tests that run the repositories against a real in-memory `GymDatabase` — use those, not a fake
 DAO, for anything that depends on foreign keys (`app` has them too, for `RoutineImporter`). `wear` has one Compose test, `WearNavHostTest`, that walks
-through whole workouts in the real navigation graph (also on Robolectric). The phone's screens aren't covered.
+through whole workouts in the real navigation graph (also on Robolectric). On the phone, only the import flow
+has one (`RoutineImportScreenTest`).
 
 ### Running and testing on emulators
 
@@ -178,7 +179,9 @@ wraps a lambda. Navigation is a single `NavHost`/`SwipeDismissableNavHost` per a
 only ids in them, never user-entered text such as a routine name, which can be empty or contain `/`.
 
 Phone screens: `RoutineListScreen` → `RoutineEditorScreen` (+ `ExercisePickerSheet` bottom sheet) →
-saving pushes to the watch via `RoutineSyncSender`.
+saving pushes to the watch via `RoutineSyncSender`. `RoutineListScreen` → `RoutineImportScreen` picks a file,
+previews what `parseRoutineImport` read from it (accepted formats: see `RoutineImportSchema.kt`) and saves on
+confirmation via `RoutineImporter`.
 
 Watch screens: `RoutineSelectionScreen` (routines synced from the phone, read from local Room — no
 network calls, purely local DB) → `ActiveWorkoutScreen` (walks exercises/sets, adjustable weight/reps,
