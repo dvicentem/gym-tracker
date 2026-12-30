@@ -59,7 +59,7 @@ class RoutineImportSchemaTest {
         assertEquals(2, result.routines.size)
         val pushDay = result.routines[0]
         assertEquals("Push day", pushDay.name)
-        // 220 lb -> ~99.79 kg, clamped to the UI's max of 99.9
+        // 220 lb -> ~99.79 kg
         assertEquals(99.8, pushDay.exercises.single().targetWeightKg, 0.01)
         assertEquals("Pull day", result.routines[1].name)
     }
@@ -226,5 +226,14 @@ class RoutineImportSchemaTest {
         val exercises = parseRoutineImport(raw).routines.single().exercises
 
         assertEquals(listOf(45.4, 20.0), exercises.map { it.targetWeightKg })
+    }
+
+    @Test
+    fun `weights over 100 kg are kept and capped at the editor maximum`() {
+        val raw = "ejercicio,series,reps,peso\nSentadilla,5,5,100\nPeso muerto,3,5,142.5\nPrensa,3,8,1500"
+
+        val exercises = parseRoutineImport(raw).routines.single().exercises
+
+        assertEquals(listOf(100.0, 142.5, 999.9), exercises.map { it.targetWeightKg })
     }
 }
