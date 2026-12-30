@@ -35,6 +35,9 @@ private class ReplacingFakeSessionDao : SessionDao {
     override suspend fun getFinishedSessions(): List<WorkoutSessionEntity> =
         sessions.values.filter { it.finishedAt != null }.sortedBy { it.startedAt }
 
+    override fun observeOpenSessions(): Flow<List<WorkoutSessionEntity>> =
+        flowOf(sessions.values.filter { it.finishedAt == null }.sortedByDescending { it.startedAt })
+
     override suspend fun getSession(sessionId: String): WorkoutSessionEntity? = sessions[sessionId]
 
     override suspend fun getSetLogsForSession(sessionId: String): List<SessionSetLogEntity> =

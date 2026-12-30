@@ -15,7 +15,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         lifecycleScope.launch {
-            (application as GymTrackerWearApplication).finishedSessionSender.resendUnconfirmed()
+            val sender = (application as GymTrackerWearApplication).finishedSessionSender
+            // With a saved state, the workout screen may be the one being restored.
+            if (savedInstanceState == null) sender.tidyUpOpenSessions()
+            sender.resendUnconfirmed()
         }
         setContent {
             MaterialTheme {

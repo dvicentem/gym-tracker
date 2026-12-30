@@ -148,6 +148,8 @@ that plain `DataItem` payloads handle fine.
   every app start resends the finished sessions still in the watch's Room — the phone's ack deletes them, so
   those are the unconfirmed ones. `SessionResultSyncDto.sentAtEpochMillis` makes each send's bytes different,
   because the Data Layer doesn't notify a `DataItem` rewritten with identical content.
+  It also closes interrupted sessions: on a fresh start `tidyUpOpenSessions()` leaves at most one open session
+  with sets, which `RoutineSelectionScreen` offers to continue or finish before showing the routines.
 - Receivers are `WearableListenerService` subclasses declared per-app, not in `sync`:
   `wear/.../sync/RoutineSyncListenerService` (routines in), `wear/.../sync/SessionAckListenerService`
   (session acks in) and `app/.../sync/SessionResultListenerService` (session results in), each
@@ -181,8 +183,9 @@ network calls, purely local DB) → `ActiveWorkoutScreen` (walks exercises/sets,
 persists every completed set to Room *immediately*, not just at the end, so progress survives a mid-
 workout restart) → `WorkoutSummaryScreen` (opening it marks the session finished and sends it to the phone; its
 button only leaves the screen).
-`ActiveWorkoutViewModel` generates its own session UUID synchronously in the constructor (not from a
-suspend DB call), and queues its database writes so they run in order: the session row before its sets, and
+The session UUID is generated when navigating and travels in the `activeWorkout` route, so a screen restored
+after process death continues the same session (`resumePosition` works out where from its set logs).
+`ActiveWorkoutViewModel` queues its database writes so they run in order: the session row before its sets, and
 all the sets before the summary opens.
 
 Wear Compose screens use `ScalingLazyColumn`, not a plain `Column` — round watch faces clip content near

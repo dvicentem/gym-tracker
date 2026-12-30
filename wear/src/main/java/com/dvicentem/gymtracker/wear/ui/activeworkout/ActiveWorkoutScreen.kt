@@ -21,6 +21,7 @@ import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 import com.dvicentem.gymtracker.data.db.dto.RoutineWithExercises
+import com.dvicentem.gymtracker.data.repository.SessionWithSetLogs
 import com.dvicentem.gymtracker.wear.GymTrackerWearApplication
 import com.dvicentem.gymtracker.wear.di.ViewModelFactory
 import com.dvicentem.gymtracker.wear.ui.components.AppChip
@@ -30,7 +31,9 @@ import com.dvicentem.gymtracker.wear.ui.components.AppStepperButton
 @Composable
 fun ActiveWorkoutScreen(
     routine: RoutineWithExercises,
-    onFinished: (sessionId: String) -> Unit
+    sessionId: String,
+    startedSession: SessionWithSetLogs?,
+    onFinished: () -> Unit
 ) {
     if (routine.exercises.isEmpty()) {
         EmptyExercisesMessage()
@@ -39,12 +42,12 @@ fun ActiveWorkoutScreen(
 
     val app = LocalContext.current.applicationContext as GymTrackerWearApplication
     val viewModel: ActiveWorkoutViewModel = viewModel(
-        factory = ViewModelFactory { ActiveWorkoutViewModel(routine, app.sessionRepository) }
+        factory = ViewModelFactory { ActiveWorkoutViewModel(routine, app.sessionRepository, sessionId, startedSession) }
     )
     val uiState by viewModel.uiState.collectAsState()
 
     LaunchedEffect(uiState.isFinished) {
-        if (uiState.isFinished) onFinished(viewModel.sessionId)
+        if (uiState.isFinished) onFinished()
     }
 
     if (uiState.isFinished) return

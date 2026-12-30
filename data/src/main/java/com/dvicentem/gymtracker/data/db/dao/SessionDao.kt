@@ -34,6 +34,20 @@ interface SessionDao {
     @Query("SELECT * FROM workout_sessions WHERE finishedAt IS NOT NULL ORDER BY startedAt ASC")
     suspend fun getFinishedSessions(): List<WorkoutSessionEntity>
 
+    /**
+     * Sessions that were started but never finished, newest first. The join makes the flow emit again
+     * when a set is recorded, not only when a session changes.
+     */
+    @Query(
+        """
+        SELECT DISTINCT s.* FROM workout_sessions s
+        LEFT JOIN session_set_logs l ON l.sessionId = s.id
+        WHERE s.finishedAt IS NULL
+        ORDER BY s.startedAt DESC
+        """
+    )
+    fun observeOpenSessions(): Flow<List<WorkoutSessionEntity>>
+
     @Query("SELECT * FROM session_set_logs WHERE sessionId = :sessionId ORDER BY completedAt ASC")
     suspend fun getSetLogsForSession(sessionId: String): List<SessionSetLogEntity>
 

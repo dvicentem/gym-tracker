@@ -6,7 +6,11 @@ import androidx.test.core.app.ApplicationProvider
 import com.dvicentem.gymtracker.data.db.GymDatabase
 import com.dvicentem.gymtracker.data.db.entity.SessionSetLogEntity
 import com.dvicentem.gymtracker.data.db.entity.WorkoutSessionEntity
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -75,6 +79,24 @@ class SyncedSessionTest {
         sessions.finishSession("session-1")
 
         assertEquals(listOf(100L), sessions.getFinishedSessions().map { it.session.finishedAt })
+    }
+
+    @Test
+    fun `an open session is observed again when a set is recorded`() = runBlocking {
+        sessions.startSession("session-2", routineId = null, routineName = "Legs", originDevice = "watch")
+        val hasNoSets = CompletableDeferred<Unit>()
+        val hasOneSet = async {
+            sessions.observeOpenSessions().first {
+                hasNoSets.complete(Unit)
+                it.single().setLogs.size == 1
+            }
+        }
+        hasNoSets.await()
+
+        sessions.recordSet("session-2", 10L, "Squat", setNumber = 1, actualWeightKg = 100.0, actualReps = 10)
+
+        withTimeout(5_000) { hasOneSet.await() }
+        Unit
     }
 
     @Test
