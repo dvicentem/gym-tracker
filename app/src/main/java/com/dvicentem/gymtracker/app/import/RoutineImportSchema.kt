@@ -6,10 +6,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Format accepted by routine import, modeled on a flexible JSON/CSV reader (same approach other
@@ -25,12 +23,15 @@ import kotlinx.serialization.json.jsonPrimitive
  *   exercises with no routine name, imported as a single unnamed routine.
  *
  * Each exercise object is matched for a name plus `sets`/`reps`/`weight` (any alias, see the key
- * lists below). `weight` is assumed to be kg unless the value or the exercise/routine carries a
- * `unit`/`unidad` field saying `lb`/`lbs`/`libras`, in which case it is converted to kg.
+ * lists below). A bare string in the list is an exercise name with default sets/reps. `weight` is
+ * assumed to be kg unless something says pounds, in which case it is converted: the text of the
+ * value itself ("100 lb"), then the field name (`peso_lb`), then the `unit`/`unidad` field of the
+ * exercise, then that of the routine.
  *
  * If the input isn't valid JSON (or none of the above shapes match), it falls back to CSV: the
  * separator (`,`, `;` or tab) is picked by whichever splits the header line into the most
- * columns, and columns are matched against the same alias lists by header name.
+ * columns, and columns are matched against the same alias lists by header name. A generic header
+ * such as `nombre` is the exercise, unless another column already names the exercise.
  */
 data class ImportedExercise(
     val name: String,
@@ -43,7 +44,7 @@ data class ImportedRoutine(val name: String, val exercises: List<ImportedExercis
 
 data class RoutineImportResult(
     val routines: List<ImportedRoutine>,
-    /** Exercise rows that had a name but were dropped for missing/invalid reps or sets. */
+    /** Exercises that had a name but were dropped for missing/invalid reps or sets. */
     val skippedExerciseNames: List<String>
 )
 
@@ -53,8 +54,10 @@ private val EXERCISE_LIST_KEYS = listOf("exercises", "items", "ejercicios", "mov
 private val EXERCISE_NAME_KEYS = listOf("name", "exercise", "ejercicio", "movement", "title", "nombre")
 private val SETS_KEYS = listOf("sets", "series", "setcount")
 private val REPS_KEYS = listOf("reps", "repetitions", "repeticiones", "rep")
-private val WEIGHT_KEYS = listOf("weight", "weightkg", "kg", "peso", "carga")
-private val WEIGHT_LB_KEYS = listOf("weightlb", "weightlbs", "lb", "lbs", "libras")
+private val WEIGHT_KEYS = listOf("weight", "peso", "carga")
+private val WEIGHT_KG_KEYS = listOf("weightkg", "pesokg", "cargakg", "kg", "kgs", "kilos")
+private val WEIGHT_LB_KEYS =
+    listOf("weightlb", "weightlbs", "pesolb", "pesolbs", "pesolibras", "cargalb", "cargalbs", "lb", "lbs", "libras")
 private val UNIT_KEYS = listOf("unit", "units", "unidad")
 private const val UNNAMED_ROUTINE = "Rutina importada"
 private const val LB_PER_KG = 2.20462
@@ -98,19 +101,8 @@ private fun parseJson(element: JsonElement): RoutineImportResult? = when (elemen
             objects.size == element.size && objects.all { value(it, EXERCISE_LIST_KEYS) != null } ->
                 buildResult(objects.mapNotNull(::readRoutine))
 
-            objects.size == element.size -> readExercises(element)?.let {
-                buildResult(listOf(ImportedRoutine(UNNAMED_ROUTINE, it.routine)), it.skipped)
-            }
-
-            element.all { it is JsonPrimitive && it.contentOrNull != null } ->
-                buildResult(
-                    listOf(
-                        ImportedRoutine(
-                            UNNAMED_ROUTINE,
-                            element.map { fallbackExercise(it.jsonPrimitive.content) }
-                        )
-                    )
-                )
+            objects.size == element.size || element.all { it is JsonPrimitive && it.contentOrNull != null } ->
+                buildResult(listOf(readExercises(UNNAMED_ROUTINE, element, isLb = false)))
 
             else -> null
         }
@@ -119,52 +111,65 @@ private fun parseJson(element: JsonElement): RoutineImportResult? = when (elemen
     else -> null
 }
 
-private fun buildResult(routines: List<ImportedRoutine>, skipped: List<String> = emptyList()) =
-    RoutineImportResult(routines.filter { it.exercises.isNotEmpty() }, skipped)
+private class RoutineWithSkips(val routine: ImportedRoutine, val skipped: List<String>)
 
-private fun readRoutine(obj: JsonObject): ImportedRoutine? {
+private fun buildResult(routines: List<RoutineWithSkips>) = RoutineImportResult(
+    routines = routines.map { it.routine }.filter { it.exercises.isNotEmpty() },
+    skippedExerciseNames = routines.flatMap { it.skipped }
+)
+
+private fun readRoutine(obj: JsonObject): RoutineWithSkips? {
     val list = value(obj, EXERCISE_LIST_KEYS)?.jsonArrayOrNull() ?: return null
     val name = stringValue(obj, ROUTINE_NAME_KEYS).ifBlank { UNNAMED_ROUTINE }
-    val isLb = isLbUnit(value(obj, UNIT_KEYS))
-    return ImportedRoutine(name, list.mapNotNull { readExercise(it, isLb) })
+    return readExercises(name, list, isLb = isLbUnit(stringValue(obj, UNIT_KEYS)) ?: false)
 }
 
-private class ExercisesWithSkips(val routine: List<ImportedExercise>, val skipped: List<String>)
-
-private fun readExercises(array: JsonArray): ExercisesWithSkips? {
+private fun readExercises(routineName: String, array: JsonArray, isLb: Boolean): RoutineWithSkips {
     val skipped = mutableListOf<String>()
-    val routine = array.mapNotNull { element ->
-        val obj = element.jsonObjectOrNull() ?: return@mapNotNull null
-        val exercise = readExercise(obj, isLb = false)
-        if (exercise != null) return@mapNotNull exercise
-        stringValue(obj, EXERCISE_NAME_KEYS).takeIf { it.isNotBlank() }?.let(skipped::add)
-        null
+    val exercises = array.mapNotNull { element ->
+        val obj = element.jsonObjectOrNull()
+        val name = if (obj != null) {
+            stringValue(obj, EXERCISE_NAME_KEYS)
+        } else {
+            (element as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+        }
+        when {
+            name.isBlank() -> null
+            obj == null -> fallbackExercise(name)
+            else -> readExercise(name, obj, isLb).also { if (it == null) skipped.add(name) }
+        }
     }
-    return if (routine.isEmpty() && skipped.isEmpty()) null else ExercisesWithSkips(routine, skipped)
+    return RoutineWithSkips(ImportedRoutine(routineName, exercises), skipped)
 }
 
-private fun readExercise(element: JsonElement, isLb: Boolean): ImportedExercise? {
-    val obj = element.jsonObjectOrNull() ?: return null
-    val name = stringValue(obj, EXERCISE_NAME_KEYS)
-    if (name.isBlank()) return null
+private fun readExercise(name: String, obj: JsonObject, isLb: Boolean): ImportedExercise? {
     val reps = intValue(obj, REPS_KEYS)?.coerceIn(1, 99) ?: return null
     val sets = intValue(obj, SETS_KEYS)?.coerceIn(1, 99) ?: return null
-    val weightKg = weightValue(obj, isLb || isLbUnit(value(obj, UNIT_KEYS)))
+    val weightKg = readWeightKg(isLbUnit(stringValue(obj, UNIT_KEYS)) ?: isLb) { stringValue(obj, it) }
     return ImportedExercise(name, weightKg, reps, sets)
 }
 
-private fun fallbackExercise(name: String) = ImportedExercise(name.trim(), 0.0, 10, 3)
+private fun fallbackExercise(name: String) = ImportedExercise(name, 0.0, 10, 3)
 
-private fun weightValue(obj: JsonObject, isLb: Boolean): Double {
-    val kg = doubleValue(obj, WEIGHT_KEYS)
-    if (kg != null) return (if (isLb) kg / LB_PER_KG else kg).coerceIn(0.0, 99.9).round1()
-    val lb = doubleValue(obj, WEIGHT_LB_KEYS) ?: return 0.0
-    return (lb / LB_PER_KG).coerceIn(0.0, 99.9).round1()
+/** Shared by JSON and CSV: [text] returns the text under the first of the given keys, or "". */
+private fun readWeightKg(isLb: Boolean, text: (List<String>) -> String): Double =
+    parseWeightKg(text(WEIGHT_KEYS), isLb)
+        ?: parseWeightKg(text(WEIGHT_KG_KEYS), isLb = false)
+        ?: parseWeightKg(text(WEIGHT_LB_KEYS), isLb = true)
+        ?: 0.0
+
+private fun parseWeightKg(text: String, isLb: Boolean): Double? {
+    val match = Regex("(-?\\d+(?:[.,]\\d+)?)\\s*(\\p{L}*)").find(text) ?: return null
+    val number = match.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return null
+    val kg = if (isLbUnit(match.groupValues[2]) ?: isLb) number / LB_PER_KG else number
+    return kg.coerceIn(0.0, 99.9).round1()
 }
 
-private fun isLbUnit(element: JsonElement?): Boolean {
-    val text = (element as? JsonPrimitive)?.contentOrNull ?: return false
-    return Regex("^(lb|lbs|libras?)$", RegexOption.IGNORE_CASE).matches(text.trim())
+/** Null when the text isn't a known unit, so the caller can fall back to a less specific one. */
+private fun isLbUnit(text: String): Boolean? = when (text.trim().lowercase()) {
+    "lb", "lbs", "libra", "libras" -> true
+    "kg", "kgs", "kilo", "kilos" -> false
+    else -> null
 }
 
 private fun value(obj: JsonObject, keys: List<String>): JsonElement? {
@@ -181,13 +186,6 @@ private fun intValue(obj: JsonObject, keys: List<String>): Int? {
     val primitive = value(obj, keys) as? JsonPrimitive ?: return null
     primitive.intOrNull?.let { return it }
     return Regex("\\d+").find(primitive.content)?.value?.toIntOrNull()
-}
-
-private fun doubleValue(obj: JsonObject, keys: List<String>): Double? {
-    val primitive = value(obj, keys) as? JsonPrimitive ?: return null
-    primitive.doubleOrNull?.let { return it }
-    return Regex("\\d+(?:[.,]\\d+)?").find(primitive.content)
-        ?.value?.replace(',', '.')?.toDoubleOrNull()
 }
 
 private fun JsonElement.jsonObjectOrNull(): JsonObject? = this as? JsonObject
@@ -215,12 +213,14 @@ private fun parseCsv(raw: String): RoutineImportResult {
     val header = rows.first().map(::normalizeKey)
     fun col(keys: List<String>) = header.indexOfFirst { it in keys }
 
-    val routineCol = col(ROUTINE_NAME_KEYS)
-    val nameCol = col(EXERCISE_NAME_KEYS)
+    // "name", "title" and "nombre" are in both lists, so look for the unambiguous headers first.
+    val genericCol = col(ROUTINE_NAME_KEYS.filter { it in EXERCISE_NAME_KEYS })
+    val exerciseCol = col(EXERCISE_NAME_KEYS - ROUTINE_NAME_KEYS)
+    val nameCol = if (exerciseCol >= 0) exerciseCol else genericCol
+    val routineCol = col(ROUTINE_NAME_KEYS - EXERCISE_NAME_KEYS)
+        .let { if (it < 0 && exerciseCol >= 0) genericCol else it }
     val setsCol = col(SETS_KEYS)
     val repsCol = col(REPS_KEYS)
-    val weightCol = col(WEIGHT_KEYS)
-    val isLb = header.any { it in WEIGHT_LB_KEYS }
     if (nameCol < 0 || setsCol < 0 || repsCol < 0) return RoutineImportResult(emptyList(), emptyList())
 
     fun cell(row: List<String>, index: Int) = row.getOrElse(index) { "" }
@@ -237,9 +237,7 @@ private fun parseCsv(raw: String): RoutineImportResult {
             skipped.add(name)
             continue
         }
-        val weightRaw = if (weightCol >= 0) cell(row, weightCol) else ""
-        val weightKg = Regex("\\d+(?:[.,]\\d+)?").find(weightRaw)?.value?.replace(',', '.')
-            ?.toDoubleOrNull()?.let { if (isLb) it / LB_PER_KG else it }?.coerceIn(0.0, 99.9)?.round1() ?: 0.0
+        val weightKg = readWeightKg(isLbUnit(cell(row, col(UNIT_KEYS))) ?: false) { cell(row, col(it)) }
         val routineName = (if (routineCol >= 0) cell(row, routineCol).trim() else "").ifBlank { UNNAMED_ROUTINE }
         val exercises = grouped.getOrPut(routineName) { order.add(routineName); mutableListOf() }
         exercises.add(ImportedExercise(name, weightKg, reps, sets))
