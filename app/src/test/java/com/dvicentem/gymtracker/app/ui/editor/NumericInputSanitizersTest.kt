@@ -41,17 +41,22 @@ class NumericInputSanitizersTest {
     }
 
     @Test
-    fun `sanitizeDecimalInput caps integer part at two digits`() {
-        assertEquals("99", sanitizeDecimalInput("999"))
+    fun `sanitizeDecimalInput accepts weights over 100 kg`() {
+        assertEquals("142.5", sanitizeDecimalInput("142,5"))
     }
 
     @Test
-    fun `sanitizeDecimalInput never produces a trailing dot at 99`() {
-        assertEquals("99", sanitizeDecimalInput("99."))
+    fun `sanitizeDecimalInput accepts the maximum weight`() {
+        assertEquals("999.9", sanitizeDecimalInput("999.9"))
     }
 
     @Test
-    fun `sanitizeDecimalInput allows a trailing dot below 99`() {
+    fun `sanitizeDecimalInput caps integer part at three digits`() {
+        assertEquals("999", sanitizeDecimalInput("9999"))
+    }
+
+    @Test
+    fun `sanitizeDecimalInput allows a trailing dot`() {
         assertEquals("12.", sanitizeDecimalInput("12."))
     }
 }
