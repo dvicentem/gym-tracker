@@ -20,5 +20,6 @@ internal fun SessionWithSetLogs.toSyncDto() = SessionResultSyncDto(
             completedAtEpochMillis = it.completedAt,
             exerciseIndex = it.exerciseIndex
         )
-    }
+    },
+    sentAtEpochMillis = System.currentTimeMillis()
 )
