@@ -11,7 +11,6 @@ import com.dvicentem.gymtracker.wear.GymTrackerWearApplication
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,13 +45,20 @@ class WearNavHostTest {
 
             composeRule.waitUntilAtLeastOneExists(hasText("Finalizar"), TIMEOUT)
             if (name.isNotEmpty()) composeRule.waitUntilAtLeastOneExists(hasText(name), TIMEOUT)
+            // Finished without pressing "Finalizar", which only leaves the summary.
+            composeRule.waitUntil(TIMEOUT) { savedSession(name)?.finishedAt != null }
             composeRule.onNodeWithText("Finalizar").performClick()
             composeRule.waitUntilDoesNotExist(hasText("Finalizar"), TIMEOUT)
         }
 
-        val sessions = runBlocking { app.sessionRepository.observeAll().first() }
-        assertEquals(names.toSet(), sessions.map { it.routineNameSnapshot }.toSet())
-        sessions.forEach { assertNotNull(it.finishedAt) }
+        names.forEach { name ->
+            val session = runBlocking { app.sessionRepository.getSessionWithSetLogs(savedSession(name)!!.id)!! }
+            assertEquals(1, session.setLogs.size)
+        }
+    }
+
+    private fun savedSession(routineName: String) = runBlocking {
+        app.sessionRepository.observeAll().first().singleOrNull { it.routineNameSnapshot == routineName }
     }
 
     private fun saveOnlyRoutine(name: String) = runBlocking {
